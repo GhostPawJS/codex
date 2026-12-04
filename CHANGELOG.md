@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-04
+
 ### Added
 
 - `ghostpaw-codex migrate` initializes or upgrades the database. Writes and explicit migrations report schema upgrades on stderr.
@@ -276,7 +278,8 @@ All notable changes to this project are documented here. The format follows
 - CI runs on every push and pull request on Node 24 and 26. Releases publish
   through npm trusted publishing with provenance.
 
-[Unreleased]: https://github.com/GhostPawJS/codex/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/GhostPawJS/codex/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/GhostPawJS/codex/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/GhostPawJS/codex/compare/v0.6.6...v0.7.0
 [0.6.6]: https://github.com/GhostPawJS/codex/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/GhostPawJS/codex/compare/v0.6.4...v0.6.5
