@@ -343,6 +343,12 @@ Top-level help shows the resolved database path. Selection uses `--db <path>`,
 `GHOSTPAW_CODEX_DB`, then `~/.ghostpaw/codex.db`. Version output uses
 `ghostpaw-codex <version> (binary, <target>)`, `(npm)` or `(library)`.
 
+Reads (search, show, review and read-only MCP tools) open the database
+read-only and never create, initialize or migrate it. A missing database exits 3
+and stays absent; an outdated schema fails with a hint to run
+`ghostpaw-codex migrate`. Writes and `migrate` create or upgrade the schema;
+`migrate --json` returns `{ "ok": true, "before": N, "after": M }`.
+
 New beliefs have a seven-day grace period from creation for `single_evidence`,
 `low_trust` and `gap` flags. `stale`, `fading` and `unstable` still apply.
 Merges add the evidence of independent inputs; an existing successor retains
