@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `ghostpaw-codex migrate` initializes or upgrades the database. Writes and explicit migrations report schema upgrades on stderr.
+
+### Fixed
+
+- CLI and MCP reads open databases read-only without initializing or migrating them. Missing databases stay absent.
+
 ## [0.7.0] - 2026-11-27
 
 ### Added

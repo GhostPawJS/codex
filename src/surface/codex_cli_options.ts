@@ -20,10 +20,13 @@ export const codexCliOptions: ToolCliOptions<CodexDb> = {
 	describeDb: (options) =>
 		`Database: ${resolve(resolveCodexDbPath(options.db === undefined ? {} : { flag: options.db }))}\nUse --db <path> or GHOSTPAW_CODEX_DB to override the default ~/.ghostpaw/codex.db. Default opens print using default db <path> on stderr; suppress with --quiet or GHOSTPAW_QUIET=1.`,
 	tools: codexSurfaceTools,
-	openContext: async (options) => {
+	openContext: async (options, readOnly, stderr, report) => {
 		const { openCodexDb } = await import('./open_codex_db.ts');
-		const { resolveCodexDbPath } = await import('./resolve_codex_db_path.ts');
-		return openCodexDb(resolveCodexDbPath(options.db === undefined ? {} : { flag: options.db }));
+		return openCodexDb(resolveCodexDbPath(options.db === undefined ? {} : { flag: options.db }), {
+			readOnly,
+			stderr,
+			report,
+		});
 	},
 	closeContext: (db) => db.close(),
 	commands: {

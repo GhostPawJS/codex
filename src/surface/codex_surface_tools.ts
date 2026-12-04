@@ -1,6 +1,13 @@
 import type { CodexDb } from '../database.ts';
 import type { SurfaceTool } from '../surfaces/surface_types.ts';
-import { codexTools } from '../tools/tool_registry.ts';
+import { dismissProximityTool } from '../tools/dismiss_proximity_tool.ts';
+import { importBeliefsTool } from '../tools/import_beliefs_tool.ts';
+import { inspectCodexItemToolSurface } from '../tools/inspect_codex_item_tool.ts';
+import { rememberBeliefToolSurface } from '../tools/remember_belief_tool.ts';
+import { retireBeliefTool } from '../tools/retire_belief_tool.ts';
+import { reviewCodexToolSurface } from '../tools/review_codex_tool.ts';
+import { reviseBeliefToolSurface } from '../tools/revise_belief_tool.ts';
+import { searchCodexToolSurface } from '../tools/search_codex_tool.ts';
 import { parseDeferralDate } from './parse_deferral_date.ts';
 import { parseReviewDate } from './parse_review_date.ts';
 
@@ -45,7 +52,16 @@ const mapping: Record<string, NonNullable<SurfaceTool<CodexDb>['cli']>> = {
 	},
 	dismiss_proximity: { noun: 'proximity', verb: 'dismiss', positionals: ['beliefA', 'beliefB'] },
 };
-export const codexMcpSurfaceTools: readonly SurfaceTool<CodexDb>[] = codexTools.map((tool) => ({
+export const codexMcpSurfaceTools: readonly SurfaceTool<CodexDb>[] = [
+	searchCodexToolSurface,
+	reviewCodexToolSurface,
+	inspectCodexItemToolSurface,
+	rememberBeliefToolSurface,
+	reviseBeliefToolSurface,
+	retireBeliefTool,
+	dismissProximityTool,
+	importBeliefsTool,
+].map((tool) => ({
 	name: tool.name,
 	description: tool.description,
 	whenToUse: tool.whenToUse,

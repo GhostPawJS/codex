@@ -181,8 +181,8 @@ See [Library usage](#library).
 
 ## Running inside sandboxed agent harnesses
 
-Inside a Codex CLI `--sandbox workspace-write` session, the database and its
-parent directory must be inside a writable root, including SQLite's `-wal` and
+Inside a Codex CLI `--sandbox workspace-write` session, writes and `migrate` require the database and its
+parent directory to be inside a writable root, including SQLite's `-wal` and
 `-shm` side files. A default DB under `~/.ghostpaw` outside those roots can fail
 with `SQLITE_CANTOPEN` or `EPERM` (often exit 70; directory creation failures
 may exit 2), even when normal shell permissions allow access. Put the DB inside the workspace with `--db ./state/codex.db`,
@@ -454,7 +454,7 @@ A markdown memory file works until it doesn't:
 - **No time.** Codex decays freshness, so old beliefs surface for review
   instead of quietly steering behaviour.
 - **Concurrent edits.** Two agents writing one file clobber each other. Codex
-  is a SQLite database in WAL mode.
+  uses SQLite WAL for writes and `migrate`. CLI and MCP reads open the database read-only and leave missing databases absent. Run `ghostpaw-codex migrate` to initialize or upgrade explicitly.
 
 It stays local: one file you can copy, back up or inspect with any SQLite tool.
 No server, no API key, no network.

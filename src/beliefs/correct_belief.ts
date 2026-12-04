@@ -2,9 +2,9 @@ import type { CodexDb } from '../database.ts';
 import { resolveNow } from '../resolve_now.ts';
 import { withTransaction } from '../with_transaction.ts';
 import { assertActiveBeliefExists } from './assert_active_belief_exists.ts';
-import { getBeliefRow } from './get_belief_row.ts';
+import { getBeliefRow, reloadBelief } from './get_belief_row.ts';
 import { inheritProvenance } from './inherit_provenance.ts';
-import { insertBeliefSql } from './insert_belief_sql.ts';
+import { insertBelief } from './insert_belief_sql.ts';
 import { listBeliefProximity } from './list_belief_proximity.ts';
 import { mapBeliefRow } from './map_belief_row.ts';
 import { prepareBeliefStorage } from './prepare_belief_storage.ts';
@@ -40,34 +40,24 @@ export function correctBelief(
 			return mapBeliefRow(getBeliefRow(db, beliefId) as BeliefRow, timestamp);
 		}
 		const certainty = clampCertainty(input.certainty ?? sourceInitialCertainty(nextSource));
-		const result = db
-			.prepare(insertBeliefSql)
-			.run(
-				input.claim,
-				prepared.claimNormalized,
-				certainty,
-				1,
-				nextSource,
-				nextCategory,
-				timestamp,
-				timestamp,
-				null,
-				input.provenance ?? current.provenance,
-				null,
-				prepared.embedding,
-				prepared.embeddingNorm,
-				prepared.embeddingDim,
-				prepared.embeddingVersion,
-				input.topic ?? current.topic ?? null,
-			);
-		const newId = Number(result.lastInsertRowid);
+		const newId = insertBelief(
+			db,
+			{
+				claim: input.claim,
+				source: nextSource,
+				category: nextCategory,
+				provenance: input.provenance ?? current.provenance,
+				topic: input.topic ?? current.topic ?? undefined,
+			},
+			prepared,
+			timestamp,
+			certainty,
+		);
 		db.prepare(
 			`UPDATE beliefs SET superseded_by = ?, superseded_reason = 'corrected', verified_at = ? WHERE id = ?`,
 		).run(newId, timestamp, beliefId);
 		inheritProvenance(db, newId, [beliefId]);
-		const row = getBeliefRow(db, newId);
-		if (!row) throw new Error('Corrected belief could not be reloaded.');
-		return mapBeliefRow(row, timestamp);
+		return reloadBelief(db, newId, timestamp, 'Corrected');
 	});
 	const proximity =
 		options?.skipProximity === true ? [] : listBeliefProximity(db, record.id, 3, 0.7, timestamp);

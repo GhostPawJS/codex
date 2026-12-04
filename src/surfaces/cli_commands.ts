@@ -164,6 +164,23 @@ export async function runCliCommand<T>(
 					})),
 			};
 		};
+		const open = (readOnly?: boolean, report?: (before: number, after: number) => void) =>
+			options.openContext(db === undefined ? {} : { db }, readOnly, stderr, report);
+		if (args[0] === 'migrate') {
+			if (help) {
+				if (!quiet)
+					writeText(
+						`Usage: ${options.bin} [--db path] migrate\nCreate or upgrade the database schema. Schema upgrades are reported on stderr.\n`,
+					);
+			} else {
+				if (args.length !== 1) throw new CliUsageError('migrate accepts no arguments');
+				const context = await open(false, (before, after) => {
+					if (json && !quiet) stdout.write(`${JSON.stringify({ ok: true, before, after })}\n`);
+				});
+				await options.closeContext?.(context);
+			}
+			return 0;
+		}
 		if (args[0] === 'alias' && options.commands?.alias) {
 			if (help) {
 				if (!quiet)
@@ -178,7 +195,7 @@ export async function runCliCommand<T>(
 				)
 			)
 				throw new CliUsageError('Usage: alias add <term> <alias> | remove <term> <alias> | list');
-			const context = await options.openContext(db === undefined ? {} : { db });
+			const context = await open(action === 'list');
 			try {
 				const result = options.commands.alias(context, args.slice(1));
 				if (result.code) stderr.write(`${result.text}\n`);
@@ -202,7 +219,7 @@ export async function runCliCommand<T>(
 				writeText(
 					entry
 						? `${renderCliHelp(specFor(entry))}Global flags: --json/-j (all read commands), --quiet/-q, --help/-h, --db <path>\nGHOSTPAW_OUTPUT=json opts into JSON output.\n`
-						: `${options.bin} ${options.version}\n${options.description}\n${options.describeDb ? `\n${options.describeDb(db === undefined ? {} : { db })}\n` : ''}\nCommands:\n${matches.map((command) => `  ${command.path}`).join('\n')}${args.length ? '' : '\n  alias add|remove|list\n  mcp, skill, tools [--json], describe <tool>, call <tool> [JSON|-], completions <bash|zsh|fish>, version'}\nGlobal flags: --db <path>, --json/-j, --quiet/-q, --compact, --claim/-c, --help/-h, --version/-V/-v, --no-color\n--json applies to all read commands; GHOSTPAW_OUTPUT=json opts into JSON output.\n`,
+						: `${options.bin} ${options.version}\n${options.description}\n${options.describeDb ? `\n${options.describeDb(db === undefined ? {} : { db })}\n` : ''}\nCommands:\n${matches.map((command) => `  ${command.path}`).join('\n')}${args.length ? '' : '\n  alias add|remove|list\n  migrate, mcp, skill, tools [--json], describe <tool>, call <tool> [JSON|-], completions <bash|zsh|fish>, version'}\nGlobal flags: --db <path>, --json/-j, --quiet/-q, --compact, --claim/-c, --help/-h, --version/-V/-v, --no-color\n--json applies to all read commands; GHOSTPAW_OUTPUT=json opts into JSON output.\n`,
 				);
 			return 0;
 		}
@@ -216,6 +233,7 @@ export async function runCliCommand<T>(
 				'add',
 				'remove',
 				'list',
+				'migrate',
 				'mcp',
 				'skill',
 				'tools',
@@ -286,7 +304,7 @@ export async function runCliCommand<T>(
 				`${missing.length ? `Missing required argument: ${missing.join(', ')}.` : errors.join('\n')} Usage: ${spec.command} ${entry.positionals.map((name) => `<${name}>`).join(' ')} [flags]. See ${spec.command} --help.`,
 			);
 		}
-		const context = await options.openContext(db === undefined ? {} : { db });
+		const context = await open(entry.tool.readOnly);
 		try {
 			if (batch && Array.isArray(ids) && ids.length > 1) {
 				const result = batch.run(context, ids, quiet, compact);
@@ -353,11 +371,12 @@ export async function runCliCommand<T>(
 	} catch (error) {
 		return fail(
 			error instanceof Error ? error.message : String(error),
-			error instanceof CliUsageError || (error as { code?: string }).code === 'validation'
-				? 2
-				: (error as { code?: string }).code === 'not_found'
-					? 3
-					: 70,
+			(error as { exitCode?: number }).exitCode ??
+				(error instanceof CliUsageError || (error as { code?: string }).code === 'validation'
+					? 2
+					: (error as { code?: string }).code === 'not_found'
+						? 3
+						: 70),
 		);
 	}
 }

@@ -71,6 +71,7 @@ test('CLI literal values, provenance, duplicate, aliases, validation and superse
 			['belief', 'merge', '1', '2'],
 		])
 			assert.equal((await invoke(args)).code, 2, args.join(' '));
+		assert.equal((await invoke(['migrate', '--db', join(dir, 'missing', 'x.db')])).code, 0);
 		const missing = await invoke(['search', 'fox', '--db', join(dir, 'missing', 'x.db')]);
 		assert.equal(missing.code, 0);
 		assert.equal(missing.err, '');
@@ -79,7 +80,7 @@ test('CLI literal values, provenance, duplicate, aliases, validation and superse
 		const blocked = join(dir, 'blocked');
 		writeFileSync(blocked, 'file');
 		for (const parent of [blocked, join(blocked, 'nested')]) {
-			const failure = await invoke(['search', 'fox', '--db', join(parent, 'x.db')]);
+			const failure = await invoke(['migrate', '--db', join(parent, 'x.db')]);
 			assert.equal(failure.code, 2);
 			assert.equal(failure.out, '');
 			assert.equal(

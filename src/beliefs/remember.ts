@@ -1,8 +1,8 @@
 import type { CodexDb } from '../database.ts';
 import { resolveNow } from '../resolve_now.ts';
 import { withTransaction } from '../with_transaction.ts';
-import { getBeliefRow } from './get_belief_row.ts';
-import { insertBeliefSql } from './insert_belief_sql.ts';
+import { getBeliefRow, reloadBelief } from './get_belief_row.ts';
+import { insertBelief } from './insert_belief_sql.ts';
 import { listBeliefProximity } from './list_belief_proximity.ts';
 import { mapBeliefRow } from './map_belief_row.ts';
 import { prepareBeliefStorage } from './prepare_belief_storage.ts';
@@ -50,29 +50,8 @@ export function remember(
 				return mapBeliefRow(getBeliefRow(db, existing.id) as BeliefRow, timestamp);
 			}
 		}
-		const result = db
-			.prepare(insertBeliefSql)
-			.run(
-				input.claim,
-				prepared.claimNormalized,
-				certainty,
-				1,
-				input.source,
-				input.category,
-				timestamp,
-				timestamp,
-				null,
-				input.provenance ?? null,
-				null,
-				prepared.embedding,
-				prepared.embeddingNorm,
-				prepared.embeddingDim,
-				prepared.embeddingVersion,
-				input.topic ?? null,
-			);
-		const row = getBeliefRow(db, Number(result.lastInsertRowid));
-		if (!row) throw new Error('Inserted belief could not be reloaded.');
-		return mapBeliefRow(row, timestamp);
+		const id = insertBelief(db, input, prepared, timestamp, certainty);
+		return reloadBelief(db, id, timestamp, 'Inserted');
 	});
 	if (duplicate) return { ...record, proximity: [], duplicate: true };
 	appendProximityVector(db, snapshot, record.id, prepared.embedding);

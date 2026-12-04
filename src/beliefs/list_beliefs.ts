@@ -8,16 +8,12 @@ export function listBeliefs(
 	db: CodexDb,
 	options: { topic?: string; limit?: number; now?: number } = {},
 ): BeliefRecord[] {
-	const rows =
-		options.topic === undefined
-			? db
-					.prepare('SELECT * FROM beliefs WHERE superseded_by IS NULL ORDER BY id LIMIT ?')
-					.all<BeliefRow>(options.limit ?? 20)
-			: db
-					.prepare(
-						'SELECT * FROM beliefs WHERE superseded_by IS NULL AND topic = ? ORDER BY id LIMIT ?',
-					)
-					.all<BeliefRow>(options.topic, options.limit ?? 20);
+	const topics = options.topic === undefined ? [] : [options.topic];
+	const rows = db
+		.prepare(
+			`SELECT * FROM beliefs WHERE superseded_by IS NULL ${topics.length ? 'AND topic = ?' : ''} ORDER BY id LIMIT ?`,
+		)
+		.all<BeliefRow>(...topics, options.limit ?? 20);
 	const now = resolveNow(options.now);
 	return rows.map((row) => mapBeliefRow(row, now));
 }

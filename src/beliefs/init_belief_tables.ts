@@ -1,7 +1,7 @@
 import type { CodexDb } from '../database.ts';
 import { collectLineageIds } from './collect_lineage_ids.ts';
 import { inheritProvenance } from './inherit_provenance.ts';
-import { initBeliefSearch } from './init_belief_search.ts';
+import { initBeliefSearch, updateTrigger } from './init_belief_search.ts';
 
 export function initBeliefTables(db: CodexDb): void {
 	let nested = false;
@@ -25,7 +25,12 @@ export function initBeliefTables(db: CodexDb): void {
 }
 
 function migrateBeliefTables(db: CodexDb): void {
-	db.exec(`DROP TRIGGER IF EXISTS beliefs_au;
+	const trigger = db
+		.prepare("SELECT sql FROM sqlite_master WHERE name='beliefs_au'")
+		.get<{ sql: string }>();
+	if (trigger && trigger.sql !== `CREATE TRIGGER ${updateTrigger()}`)
+		db.exec('DROP TRIGGER beliefs_au');
+	db.exec(`
 CREATE TABLE IF NOT EXISTS query_aliases (
 term TEXT NOT NULL,
 alias TEXT NOT NULL,
@@ -52,28 +57,15 @@ embedding_dim INTEGER NOT NULL,
 embedding_version TEXT NOT NULL
 )`);
 
-	if (
-		!db
-			.prepare('PRAGMA table_info(beliefs)')
-			.all<{ name: string }>()
-			.some((column) => column.name === 'superseded_reason')
-	) {
-		db.exec('ALTER TABLE beliefs ADD COLUMN superseded_reason TEXT');
-	}
-
-	if (
-		!db
-			.prepare('PRAGMA table_info(beliefs)')
-			.all<{ name: string }>()
-			.some((column) => column.name === 'topic')
-	)
-		db.exec('ALTER TABLE beliefs ADD COLUMN topic TEXT');
-	db.exec('CREATE INDEX IF NOT EXISTS beliefs_topic_idx ON beliefs(topic)');
-
-	const migrate = !db
+	const columns = db
 		.prepare('PRAGMA table_info(beliefs)')
 		.all<{ name: string }>()
-		.some((column) => column.name === 'provenance_sources');
+		.map((column) => column.name);
+	for (const name of ['superseded_reason', 'topic']) {
+		if (!columns.includes(name)) db.exec(`ALTER TABLE beliefs ADD COLUMN ${name} TEXT`);
+	}
+	db.exec('CREATE INDEX IF NOT EXISTS beliefs_topic_idx ON beliefs(topic)');
+	const migrate = !columns.includes('provenance_sources');
 	if (migrate)
 		db.exec("ALTER TABLE beliefs ADD COLUMN provenance_sources TEXT NOT NULL DEFAULT '[]'");
 	db.exec(`CREATE TRIGGER IF NOT EXISTS beliefs_origin_insert AFTER INSERT ON beliefs
@@ -118,8 +110,12 @@ END;`);
 		}
 	}
 
-	db.exec('CREATE INDEX IF NOT EXISTS beliefs_active_idx ON beliefs (superseded_by)');
-	db.exec('CREATE INDEX IF NOT EXISTS beliefs_verified_idx ON beliefs (verified_at DESC)');
-	db.exec('CREATE INDEX IF NOT EXISTS beliefs_category_idx ON beliefs (category)');
-	db.exec('CREATE INDEX IF NOT EXISTS beliefs_source_idx ON beliefs (source)');
+	for (const [index, column] of [
+		['active', 'superseded_by'],
+		['verified', 'verified_at DESC'],
+		['category', 'category'],
+		['source', 'source'],
+	]) {
+		db.exec(`CREATE INDEX IF NOT EXISTS beliefs_${index}_idx ON beliefs (${column})`);
+	}
 }

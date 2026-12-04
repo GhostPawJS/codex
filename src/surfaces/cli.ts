@@ -18,7 +18,12 @@ export interface ToolCliOptions<TCtx> {
 		compact?: boolean,
 	) => string;
 	tools: readonly SurfaceTool<TCtx>[];
-	openContext(opts: { db?: string }): TCtx | Promise<TCtx>;
+	openContext(
+		opts: { db?: string },
+		readOnly?: boolean,
+		stderr?: Writable,
+		report?: (before: number, after: number) => void,
+	): TCtx | Promise<TCtx>;
 	closeContext?: (ctx: TCtx) => void | Promise<void>;
 	commands?: {
 		batch?: {
@@ -55,9 +60,9 @@ export async function runToolCli<TCtx>(
 	};
 	options = {
 		...options,
-		openContext: (opts) => {
+		openContext: (opts, readOnly, stderr, report) => {
 			notice(opts);
-			return originalOptions.openContext(opts);
+			return originalOptions.openContext(opts, readOnly, stderr, report);
 		},
 		...(options.commands?.mcp
 			? {
@@ -255,8 +260,10 @@ export async function runToolCli<TCtx>(
 	if (errors.length) return fail(errors.join('\n'), 2);
 	let context: TCtx;
 	try {
-		context = await options.openContext(ctxOptions);
+		context = await options.openContext(ctxOptions, tool.readOnly, stderr);
 	} catch (cause) {
+		if (cause instanceof Error && 'exitCode' in cause)
+			return fail(cause.message, Number(cause.exitCode));
 		return fail(String(cause), (cause as { code?: string }).code === 'not_found' ? 3 : 70);
 	}
 	try {

@@ -7,6 +7,8 @@ export function getStrengthTier(certainty: number): StrengthTier {
 }
 
 export function mapBeliefRow(row: BeliefRow, now: number): BeliefRecord {
+	const freshness = computeFreshness(row.verified_at, now, row.evidence);
+	const integrityTier = getStrengthTier(row.certainty);
 	return {
 		id: row.id,
 		...(row.topic == null ? {} : { topic: row.topic }),
@@ -26,12 +28,9 @@ export function mapBeliefRow(row: BeliefRow, now: number): BeliefRecord {
 				? []
 				: [row.provenance],
 		deferredUntil: row.deferred_until,
-		freshness: computeFreshness(row.verified_at, now, row.evidence),
-		strength:
-			row.certainty >= 0.4 && computeFreshness(row.verified_at, now, row.evidence) >= 0.7
-				? 'strong'
-				: getStrengthTier(row.certainty),
-		integrityTier: getStrengthTier(row.certainty),
+		freshness,
+		strength: row.certainty >= 0.4 && freshness >= 0.7 ? 'strong' : integrityTier,
+		integrityTier,
 		isActive: row.superseded_by === null,
 		lastChangedAt: Math.max(row.created_at, row.verified_at),
 	};

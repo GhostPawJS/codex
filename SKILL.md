@@ -46,7 +46,7 @@ Search hits are in data.results. Multi-id show returns ordered data.beliefs and 
 
 Batch capture: `ghostpaw-codex belief import @beliefs.jsonl --json` or `belief import - --dry-run --json` for stdin. JSON arrays and JSON Lines contain belief objects (claim, source, category, optional topic/provenance/certainty/allowDuplicate). Tool: `import_beliefs` with items or input text and optional dryRun. One transaction per batch; failures report indexed errors in error.details.items and roll back everything. Success data.items contains indexed ids; dry-run ids are provisional.
 
-Optional non-empty `topic` is supported by add, correct, merge and import. Corrections inherit omitted topics; merges inherit the primary or existing successor topic. Duplicate adds update explicitly supplied topics. Unset topics are omitted from JSON. Filter exact topics with `search QUERY --topic work` or `review list --topic work` (review_codex view list). Schema migration is automatic and idempotent.
+Optional non-empty `topic` is supported by add, correct, merge and import. Corrections inherit omitted topics; merges inherit the primary or existing successor topic. Duplicate adds update explicitly supplied topics. Unset topics are omitted from JSON. Filter exact topics with `search QUERY --topic work` or `review list --topic work` (review_codex view list). Reads open read-only. Writes and `migrate` initialize or upgrade the database in WAL mode.
 
 Exit codes: 0 success, 1 operation failure, 2 usage, 3 missing belief, 4 conflict, 70 internal failure.
 
@@ -64,8 +64,8 @@ Codex is a local belief and memory engine that records claims, evidence, certain
 
 ## Running inside sandboxed agent harnesses
 
-Inside a Codex CLI `--sandbox workspace-write` session, the database and its
-parent directory must be inside a writable root, including SQLite's `-wal` and
+Inside a Codex CLI `--sandbox workspace-write` session, writes and `migrate` require the database and its
+parent directory to be inside a writable root, including SQLite's `-wal` and
 `-shm` side files. A default DB under `~/.ghostpaw` outside those roots can fail
 with `SQLITE_CANTOPEN` or `EPERM` (often exit 70; directory creation failures
 may exit 2), even when normal shell permissions allow access. Put the DB inside the workspace with `--db ./state/codex.db`,

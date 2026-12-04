@@ -4,7 +4,7 @@ import * as read from '../read.ts';
 import { translateToolError } from './tool_errors.ts';
 import { defineCodexTool, integerSchema, objectSchema } from './tool_metadata.ts';
 import { inspectCodexItemToolName } from './tool_names.ts';
-import { dismissNext, inspectItemNext, reviseNext } from './tool_next.ts';
+import { proximityNext, reviseNext } from './tool_next.ts';
 import { toBeliefIdRef, toBeliefRef } from './tool_ref.ts';
 import type { ToolNextStepHint, ToolResult } from './tool_types.ts';
 import { toolFailure, toolSuccess } from './tool_types.ts';
@@ -21,7 +21,7 @@ export function inspectCodexItemToolHandler(
 	db: CodexDb,
 	input: { beliefId: number },
 ): InspectCodexItemToolResult {
-	const invalid = validateToolInput(inspectCodexItemTool.inputSchema, input);
+	const invalid = validateToolInput(inspectCodexItemToolSurface.inputSchema, input);
 	if (invalid) return invalid;
 	try {
 		const detail = read.getBeliefDetail(db, input.beliefId);
@@ -49,10 +49,7 @@ export function inspectCodexItemToolHandler(
 				),
 			);
 		}
-		for (const prox of detail.proximity.slice(0, 2)) {
-			next.push(inspectItemNext(prox.id, prox.claim));
-			next.push(dismissNext(detail.id, prox.id));
-		}
+		next.push(...proximityNext(detail, 2));
 		for (const entry of lineage.filter((e) => e.id !== detail.id).slice(0, 2)) {
 			entities.push(toBeliefRef(entry));
 		}
@@ -68,10 +65,7 @@ export function inspectCodexItemToolHandler(
 	}
 }
 
-export const inspectCodexItemTool = defineCodexTool<
-	Parameters<typeof inspectCodexItemToolHandler>[1],
-	InspectCodexItemToolData
->({
+export const inspectCodexItemToolSurface = {
 	name: inspectCodexItemToolName,
 	description:
 		'Inspect one belief in full detail: certainty, freshness, display strength (strong if certainty >= 0.7 or certainty >= 0.4 and freshness >= 0.7), integrityTier (strong if certainty >= 0.7), source, category, lineage chain, proximity to similar beliefs, and version diff when applicable.',
@@ -81,6 +75,19 @@ export const inspectCodexItemTool = defineCodexTool<
 		'Do not use this for bulk browsing — use review_codex for lists. Do not call this without a specific belief id.',
 	sideEffects: 'none',
 	readOnly: true,
+	inputSchema: objectSchema(
+		{ beliefId: integerSchema('Belief identifier.') },
+		['beliefId'],
+		'Inspect one belief in detail.',
+	),
+	handler: inspectCodexItemToolHandler,
+} as const;
+
+export const inspectCodexItemTool = defineCodexTool<
+	Parameters<typeof inspectCodexItemToolHandler>[1],
+	InspectCodexItemToolData
+>({
+	...inspectCodexItemToolSurface,
 	supportsClarification: false,
 	targetKinds: ['belief'],
 	inputDescriptions: {
@@ -88,10 +95,4 @@ export const inspectCodexItemTool = defineCodexTool<
 	},
 	outputDescription:
 		'Full belief detail record with derived state, lineage chain with all predecessors and successors, proximity matches with similarity scores, and version diff for revisions.',
-	inputSchema: objectSchema(
-		{ beliefId: integerSchema('Belief identifier.') },
-		['beliefId'],
-		'Inspect one belief in detail.',
-	),
-	handler: inspectCodexItemToolHandler,
 });

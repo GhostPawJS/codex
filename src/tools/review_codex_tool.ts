@@ -156,7 +156,7 @@ export function reviewCodexToolHandler(
 		crossEntity?: boolean;
 	},
 ): ReviewCodexToolResult {
-	const invalid = validateToolInput(reviewCodexTool.inputSchema, input);
+	const invalid = validateToolInput(reviewCodexToolSurface.inputSchema, input);
 	if (invalid) return invalid;
 	try {
 		switch (input.view) {
@@ -180,10 +180,7 @@ export function reviewCodexToolHandler(
 	}
 }
 
-export const reviewCodexTool = defineCodexTool<
-	Parameters<typeof reviewCodexToolHandler>[1],
-	ReviewCodexToolData
->({
+export const reviewCodexToolSurface = {
 	name: reviewCodexToolName,
 	description:
 		'Load a codex review surface: flags for beliefs needing attention, status for portfolio health, log for recent activity, trends for time-based patterns, or duplicates for nearby active pairs sharing a claim prefix (unprefixed claims pair together).',
@@ -193,17 +190,6 @@ export const reviewCodexTool = defineCodexTool<
 		'Do not use this to find a specific belief by topic — use search_codex instead. Do not use this to inspect one belief deeply — use inspect_codex_item.',
 	sideEffects: 'none',
 	readOnly: true,
-	supportsClarification: false,
-	targetKinds: ['belief'],
-	inputDescriptions: {
-		view: 'Which review surface: flags, status, log, trends, or duplicates.',
-		limit: 'Maximum entries for log or duplicates. Defaults to 20.',
-		crossEntity: 'Include duplicate candidates across different claim prefixes. Defaults to false.',
-		byPrefix: 'Include active claim prefix counts in status.',
-		now: 'Optional timestamp override for freshness computation in flags and status.',
-	},
-	outputDescription:
-		'One review surface payload. Flags include reason codes and review priority. Status includes integrity, distributions, and averages. Log includes typed entries. Trends include growing categories and calibration alerts.',
 	inputSchema: objectSchema(
 		{
 			topic: stringSchema('Exact topic filter for list.'),
@@ -222,4 +208,22 @@ export const reviewCodexTool = defineCodexTool<
 		'Load a codex review surface.',
 	),
 	handler: reviewCodexToolHandler,
+} as const;
+
+export const reviewCodexTool = defineCodexTool<
+	Parameters<typeof reviewCodexToolHandler>[1],
+	ReviewCodexToolData
+>({
+	...reviewCodexToolSurface,
+	supportsClarification: false,
+	targetKinds: ['belief'],
+	inputDescriptions: {
+		view: 'Which review surface: flags, status, log, trends, or duplicates.',
+		limit: 'Maximum entries for log or duplicates. Defaults to 20.',
+		crossEntity: 'Include duplicate candidates across different claim prefixes. Defaults to false.',
+		byPrefix: 'Include active claim prefix counts in status.',
+		now: 'Optional timestamp override for freshness computation in flags and status.',
+	},
+	outputDescription:
+		'One review surface payload. Flags include reason codes and review priority. Status includes integrity, distributions, and averages. Log includes typed entries. Trends include growing categories and calibration alerts.',
 });

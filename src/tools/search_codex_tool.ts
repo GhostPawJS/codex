@@ -38,7 +38,7 @@ export function searchCodexToolHandler(
 		source?: string;
 	},
 ): SearchCodexToolResult {
-	const invalid = validateToolInput(searchCodexTool.inputSchema, input);
+	const invalid = validateToolInput(searchCodexToolSurface.inputSchema, input);
 	if (invalid) return invalid;
 	try {
 		const options: Parameters<typeof read.recall>[2] = {
@@ -96,10 +96,7 @@ export function searchCodexToolHandler(
 	}
 }
 
-export const searchCodexTool = defineCodexTool<
-	Parameters<typeof searchCodexToolHandler>[1],
-	SearchCodexToolData
->({
+export const searchCodexToolSurface = {
 	name: searchCodexToolName,
 	description:
 		'Search active beliefs by natural language query. Returns ranked matches with recall scores and transparency metadata.',
@@ -109,20 +106,6 @@ export const searchCodexTool = defineCodexTool<
 		'Do not use this for browsing all beliefs — use review_codex with the status or flags view instead.',
 	sideEffects: 'none',
 	readOnly: true,
-	supportsClarification: false,
-	targetKinds: ['belief'],
-	inputDescriptions: {
-		fts: 'Use raw FTS5 syntax; defaults to false.',
-		prefix: 'Case-insensitive claim prefix after trimming leading whitespace. Query is required.',
-		query: 'Free-form natural language query describing what to recall.',
-		limit: 'Maximum number of results. Defaults to 20.',
-		minScore:
-			'Minimum final recall score threshold. Defaults to 0.01; relative relevance filtering also applies.',
-		category: 'Optional filter: preference, fact, procedure, capability, or custom.',
-		source: 'Optional filter: explicit, observed, distilled, or inferred.',
-	},
-	outputDescription:
-		'Ranked active belief matches with recall scores, score parts breakdown, certainty, freshness, and strength tier.',
 	inputSchema: objectSchema(
 		{
 			topic: stringSchema('Optional non-empty exact topic label.'),
@@ -146,4 +129,25 @@ export const searchCodexTool = defineCodexTool<
 		'Search active beliefs by query.',
 	),
 	handler: searchCodexToolHandler,
+} as const;
+
+export const searchCodexTool = defineCodexTool<
+	Parameters<typeof searchCodexToolHandler>[1],
+	SearchCodexToolData
+>({
+	...searchCodexToolSurface,
+	supportsClarification: false,
+	targetKinds: ['belief'],
+	inputDescriptions: {
+		fts: 'Use raw FTS5 syntax; defaults to false.',
+		prefix: 'Case-insensitive claim prefix after trimming leading whitespace. Query is required.',
+		query: 'Free-form natural language query describing what to recall.',
+		limit: 'Maximum number of results. Defaults to 20.',
+		minScore:
+			'Minimum final recall score threshold. Defaults to 0.01; relative relevance filtering also applies.',
+		category: 'Optional filter: preference, fact, procedure, capability, or custom.',
+		source: 'Optional filter: explicit, observed, distilled, or inferred.',
+	},
+	outputDescription:
+		'Ranked active belief matches with recall scores, score parts breakdown, certainty, freshness, and strength tier.',
 });

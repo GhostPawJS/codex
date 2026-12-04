@@ -186,6 +186,7 @@ test('alias commands support text, JSON, quiet, help and usage errors', async ()
 		return { code, out, err };
 	};
 	try {
+		assert.equal((await invoke(['migrate'])).code, 0);
 		assert.equal((await invoke(['alias', 'list'])).out, 'No aliases.\n');
 		assert.equal(
 			(await invoke(['alias', 'add', 'Class', 'Warrior'])).out,

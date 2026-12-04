@@ -13,7 +13,7 @@ import {
 	stringSchema,
 } from './tool_metadata.ts';
 import { reviseBeliefToolName } from './tool_names.ts';
-import { dismissNext, inspectItemNext, reviewViewNext } from './tool_next.ts';
+import { inspectItemNext, proximityNext, reviewViewNext } from './tool_next.ts';
 import { toBeliefIdRef, toBeliefRef } from './tool_ref.ts';
 import type { ToolEntityRef, ToolNextStepHint, ToolResult } from './tool_types.ts';
 import { toolNeedsClarification, toolNoOp, toolSuccess } from './tool_types.ts';
@@ -60,14 +60,7 @@ function handleCorrect(db: CodexDb, input: ReviseBeliefToolInput): ReviseBeliefT
 			[...(input.beliefId === undefined ? ['beliefId'] : []), ...(!input.claim ? ['claim'] : [])],
 		);
 	}
-	const result = write.correctBelief(db, input.beliefId, {
-		claim: input.claim,
-		source: input.source,
-		category: input.category,
-		certainty: input.certainty,
-		provenance: input.provenance,
-		topic: input.topic,
-	});
+	const result = write.correctBelief(db, input.beliefId, { ...input, claim: input.claim });
 	if (result.id === input.beliefId)
 		return toolNoOp(
 			`Belief ${result.id} already has the same normalized claim.`,
@@ -76,10 +69,7 @@ function handleCorrect(db: CodexDb, input: ReviseBeliefToolInput): ReviseBeliefT
 		);
 	const entities: ToolEntityRef[] = [toBeliefRef(result), toBeliefIdRef(result.supersededId)];
 	const next: ToolNextStepHint[] = [inspectItemNext(result.id, result.claim)];
-	for (const prox of result.proximity.slice(0, 2)) {
-		next.push(inspectItemNext(prox.id, prox.claim));
-		next.push(dismissNext(result.id, prox.id));
-	}
+	next.push(...proximityNext(result, 2));
 	return toolSuccess(
 		`Corrected belief ${result.supersededId} → ${result.id} "${result.claim}".${result.proximity.length > 0 ? ` ${result.proximity.length} nearby.` : ''}`,
 		{ belief: result, supersededId: result.supersededId, proximity: result.proximity },
@@ -101,16 +91,7 @@ function handleMerge(db: CodexDb, input: ReviseBeliefToolInput): ReviseBeliefToo
 	}
 	if (!input.claim && input.successorId === undefined)
 		throw new CodexValidationError('Merge requires --claim.');
-	const belief = write.mergeBeliefs(db, {
-		beliefIds: input.beliefIds,
-		claim: input.claim,
-		successorId: input.successorId,
-		source: input.source,
-		category: input.category,
-		certainty: input.certainty,
-		provenance: input.provenance,
-		topic: input.topic,
-	});
+	const belief = write.mergeBeliefs(db, { ...input, beliefIds: input.beliefIds });
 	return toolSuccess(
 		`Merged ${input.beliefIds.length} beliefs into "${belief.claim}".`,
 		{ belief, mergedIds: input.beliefIds },
@@ -171,7 +152,7 @@ export function reviseBeliefToolHandler(
 	db: CodexDb,
 	input: ReviseBeliefToolInput,
 ): ReviseBeliefToolResult {
-	const invalid = validateToolInput(reviseBeliefTool.inputSchema, input);
+	const invalid = validateToolInput(reviseBeliefToolSurface.inputSchema, input);
 	if (invalid) return invalid;
 	try {
 		switch (input.action) {
@@ -191,7 +172,7 @@ export function reviseBeliefToolHandler(
 	}
 }
 
-export const reviseBeliefTool = defineCodexTool<ReviseBeliefToolInput, Record<string, unknown>>({
+export const reviseBeliefToolSurface = {
 	name: reviseBeliefToolName,
 	description:
 		'Revise an existing belief: confirm it still holds, correct it with a new claim, merge multiple beliefs into one, forget it from active recall, or defer its next flag review.',
@@ -201,22 +182,6 @@ export const reviseBeliefTool = defineCodexTool<ReviseBeliefToolInput, Record<st
 		'Do not use this to create a new belief — use remember_belief. Do not use this to permanently delete a belief — use retire_belief.',
 	sideEffects: 'writes_state',
 	readOnly: false,
-	supportsClarification: true,
-	targetKinds: ['belief'],
-	inputDescriptions: {
-		action: 'The revision verb: confirm, correct, merge, forget, or defer.',
-		beliefId: 'The belief to revise. Required for confirm, correct, forget, defer.',
-		beliefIds: 'Two or more belief ids to merge. Required for merge.',
-		claim:
-			'Replacement claim text. Required for correct and for merge without an existing successor.',
-		successorId: 'Existing active belief to supersede to. Optional for merge and forget.',
-		deferredUntil: 'Timestamp until which the belief is excluded from flags. Required for defer.',
-		source: 'Optional replacement source for correct and merge.',
-		category: 'Optional replacement category for correct and merge.',
-		certainty: 'Optional certainty override for correct and merge.',
-	},
-	outputDescription:
-		'The updated belief record. Correct also returns the superseded id and proximity matches. Merge returns the merged ids.',
 	inputSchema: objectSchema(
 		{
 			topic: stringSchema('Optional non-empty exact topic label.'),
@@ -239,4 +204,24 @@ export const reviseBeliefTool = defineCodexTool<ReviseBeliefToolInput, Record<st
 		'Revise an existing belief.',
 	),
 	handler: reviseBeliefToolHandler,
+} as const;
+
+export const reviseBeliefTool = defineCodexTool<ReviseBeliefToolInput, Record<string, unknown>>({
+	...reviseBeliefToolSurface,
+	supportsClarification: true,
+	targetKinds: ['belief'],
+	inputDescriptions: {
+		action: 'The revision verb: confirm, correct, merge, forget, or defer.',
+		beliefId: 'The belief to revise. Required for confirm, correct, forget, defer.',
+		beliefIds: 'Two or more belief ids to merge. Required for merge.',
+		claim:
+			'Replacement claim text. Required for correct and for merge without an existing successor.',
+		successorId: 'Existing active belief to supersede to. Optional for merge and forget.',
+		deferredUntil: 'Timestamp until which the belief is excluded from flags. Required for defer.',
+		source: 'Optional replacement source for correct and merge.',
+		category: 'Optional replacement category for correct and merge.',
+		certainty: 'Optional certainty override for correct and merge.',
+	},
+	outputDescription:
+		'The updated belief record. Correct also returns the superseded id and proximity matches. Merge returns the merged ids.',
 });

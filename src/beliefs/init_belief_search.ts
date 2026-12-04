@@ -1,5 +1,15 @@
 import type { CodexDb } from '../database.ts';
 
+const addClaim = 'INSERT INTO beliefs_fts(rowid,claim) VALUES(new.id,new.claim);';
+const deleteClaim =
+	"INSERT INTO beliefs_fts(beliefs_fts,rowid,claim) VALUES('delete',old.id,old.claim);";
+export function updateTrigger() {
+	return `beliefs_au AFTER UPDATE OF claim ON beliefs BEGIN
+			${deleteClaim}
+			${addClaim}
+		END`;
+}
+
 export function initBeliefSearch(db: CodexDb): void {
 	db.exec(`
 		CREATE VIRTUAL TABLE IF NOT EXISTS beliefs_fts USING fts5(
@@ -9,15 +19,12 @@ export function initBeliefSearch(db: CodexDb): void {
 			tokenize='porter unicode61'
 		);
 		CREATE TRIGGER IF NOT EXISTS beliefs_ai AFTER INSERT ON beliefs BEGIN
-			INSERT INTO beliefs_fts(rowid,claim) VALUES(new.id,new.claim);
+			${addClaim}
 		END;
 		CREATE TRIGGER IF NOT EXISTS beliefs_ad AFTER DELETE ON beliefs BEGIN
-			INSERT INTO beliefs_fts(beliefs_fts,rowid,claim) VALUES('delete',old.id,old.claim);
+			${deleteClaim}
 		END;
-		CREATE TRIGGER IF NOT EXISTS beliefs_au AFTER UPDATE OF claim ON beliefs BEGIN
-			INSERT INTO beliefs_fts(beliefs_fts,rowid,claim) VALUES('delete',old.id,old.claim);
-			INSERT INTO beliefs_fts(rowid,claim) VALUES(new.id,new.claim);
-		END;
+		CREATE TRIGGER IF NOT EXISTS ${updateTrigger()};
 		INSERT INTO beliefs_fts(beliefs_fts) VALUES('rebuild');
 	`);
 }

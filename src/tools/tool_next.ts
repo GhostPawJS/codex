@@ -58,3 +58,12 @@ export function dismissNext(beliefA: number, beliefB: number): ToolNextStepHint 
 export function reviseNext(action: string, beliefId: number, message: string): ToolNextStepHint {
 	return useToolNext(reviseBeliefToolName, message, { action, beliefId });
 }
+
+export function proximityNext(
+	belief: { id: number; proximity: { id: number; claim: string }[] },
+	limit: number,
+): ToolNextStepHint[] {
+	return belief.proximity
+		.slice(0, limit)
+		.flatMap(({ id, claim }) => [inspectItemNext(id, claim), dismissNext(belief.id, id)]);
+}

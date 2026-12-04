@@ -579,7 +579,13 @@ its CLI value as a string date, while MCP and library timestamps remain numbers.
 historical dates too. Calendar dates mean local end of day. Merging into an
 existing `--successor-id` does not require a redundant claim.
 
-New database files opened by the CLI or MCP use mode `0600`; newly created
+CLI and MCP reads open existing files read-only. Writes and `ghostpaw-codex migrate`
+use WAL and report schema upgrades on stderr. Reads use an existing WAL index
+when available. For a database without journal sidecars, a read takes an in-memory
+snapshot and checks that the source stayed stable during the copy. Memory use for
+that operation scales with database size. With `--json`, migration returns
+`{ "ok": true, "before": N, "after": M }` with the SQLite schema versions.
+New database files created by the CLI or MCP use mode `0600`; newly created
 parent directories use `0700`. Existing file permissions remain unchanged.
 Belief detail and JSON output include the accumulated `provenanceSources` list.
 Use it instead of the legacy single `provenance` field to inspect all origins.

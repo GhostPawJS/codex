@@ -18,8 +18,7 @@ read.recall(db, 'when do we deploy');
 ```
 
 The library caller owns the database connection. The MCP server and CLI open
-`--db <path>`, `GHOSTPAW_CODEX_DB` or `~/.ghostpaw/codex.db` (WAL,
-busy_timeout=5000). MCP: `npx -y @ghostpaw/codex mcp`.
+`--db <path>`, `GHOSTPAW_CODEX_DB` or `~/.ghostpaw/codex.db` with busy_timeout=5000. Reads open read-only. Writes and `migrate` use WAL. MCP: `npx -y @ghostpaw/codex mcp`.
 
 Tools live in `src/tools/` and are exported through `tools`
 (`tools.codexTools`, synchronous `handler(db, input)`). Results have
