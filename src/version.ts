@@ -1,1 +1,1 @@
-export const codexVersion = '0.7.0';
+export const codexVersion = '0.8.0';

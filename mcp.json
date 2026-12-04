@@ -6,7 +6,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@ghostpaw/codex@0.7.0",
+        "@ghostpaw/codex@0.8.0",
         "mcp"
       ]
     }
