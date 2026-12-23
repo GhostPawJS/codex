@@ -227,7 +227,7 @@ let call_tool db ~name input =
       let input =
         match Json.parse input with
         | input -> input
-        | exception error -> raise (Refused (Fault.message error))
+        | exception error when Codex_engine.Fault.is_own error -> raise (Refused (Fault.message error))
       in
       let answer = tool.run db input in
       let text = Json.print (Tool.to_json answer) in

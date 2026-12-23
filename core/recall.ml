@@ -115,7 +115,7 @@ let lexical_ranks db tokens literal ~few =
           ids
     (* Text the search syntax cannot express matches nothing; a failing database must not pass
        for that. *)
-    | exception error -> if Fault.is_storage error then Fault.rethrow error
+    | exception error when Fault.is_own error -> if Fault.is_storage error then Fault.rethrow error
   in
   search phrase;
   if words <> phrase then search words;
@@ -133,7 +133,7 @@ let exact_ranks db expression ~query =
       List.iteri (fun index id -> Tbl.set ranks id (index + 1)) ids;
       ranks
   | exception error when Fault.is_storage error -> Fault.rethrow error
-  | exception _ ->
+  | exception error when Fault.is_own error ->
       Fault.raise_ Validation ("Invalid FTS query " ^ Json.print (Json.text query) ^ ".")
 
 let with_embedding = "SELECT " ^ Belief.columns ^ ", embedding FROM beliefs WHERE "

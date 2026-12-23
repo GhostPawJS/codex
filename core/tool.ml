@@ -297,4 +297,4 @@ let invalid_input (schema : Json_schema.t) input =
 let guard schema input ~summary run =
   match invalid_input schema input with
   | Some failure -> failure
-  | None -> ( try run () with error -> of_exn ~summary error)
+  | None -> ( try run () with error when Fault.is_own error -> of_exn ~summary error)

@@ -79,7 +79,7 @@ let follow db changes memory =
         if not (Neighbours.is_worn snapshot.neighbours) then snapshot.revision <- now)
   (* Another connection may have locked the file since. The write is committed all the same, and the
      memory, whose revision has passed, is no longer used. *)
-  | exception _ -> ()
+  | exception error when Fault.is_own error -> ()
 
 (** Like {!Db.transaction}, for a [body] that reports what it does to active beliefs. *)
 let transaction db body =

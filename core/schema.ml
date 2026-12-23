@@ -98,7 +98,8 @@ let is_indexed db =
       (fun row -> Db.int row c_0 = Db.int row c_1)
   with
   | Some same -> same
-  | None | (exception _) -> false
+  | None -> false
+  | exception error when Fault.is_own error -> false
 
 let is_current db = is_installed db && is_indexed db
 

@@ -45,6 +45,12 @@ let message = function
 (** Whether a transaction could not begin because the caller has one open already. *)
 let is_nested error = Text.contains (message error) "within a transaction"
 
+(** Whether the engine or OCaml raised the error. Anything else comes from a signal handler of the
+    program around the library, a timeout for instance, and is not the engine's to answer. *)
+let is_own error =
+  let name = Printexc.exn_slot_name error in
+  (not (String.contains name '.')) || String.starts_with ~prefix:"Codex_engine" name
+
 (** The error as shown for unexpected failures: class name and message. *)
 let describe error =
   (match error with Codex (code, _) -> class_name code | _ -> "Error") ^ ": " ^ message error

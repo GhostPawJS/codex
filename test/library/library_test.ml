@@ -240,3 +240,53 @@ let%test_unit "a signal handler may raise at any time [budget 5s: hundreds of ti
       done);
   check "often enough" (!interrupted > 100);
   Codex.close db
+
+let%test_unit "nothing mistakes a caller's timeout for an answer [budget 10s: thousands of timeouts]" =
+  let db = Codex.open_ ":memory:" in
+  for n = 1 to 100 do ignore (fact db (Printf.sprintf "Tea number %d is hot" n)) done;
+  let batch prefix =
+    List.init 30 (fun n -> Printf.sprintf {|{"claim":"%s %d","source":"explicit","category":"fact"}|} prefix n)
+    |> String.concat ","
+  in
+  let calls =
+    [
+      ("recall", fun () -> ignore (Codex.recall db "hot tea number"));
+      ("call_tool", fun () -> ignore (Codex.call_tool db ~name:"search_codex" {|{"query":"hot tea"}|}));
+      ("bad batch", fun () ->
+        ignore (Codex.call_tool db ~name:"import_beliefs" ({|{"dryRun":true,"items":[|} ^ batch "Cup" ^ "]}")));
+    ]
+  in
+  let raised = ref false in
+  let timer after = ignore (Unix.setitimer ITIMER_REAL { it_interval = 0.; it_value = after }) in
+  let is_armed = ref false in
+  let before =
+    Sys.signal Sys.sigalrm
+      (Signal_handle (fun _ -> if !is_armed then (is_armed := false; raised := true; raise Timeout)))
+  in
+  let swallowed =
+    Fun.protect
+      ~finally:(fun () -> timer 0.; Sys.set_signal Sys.sigalrm before)
+      (fun () ->
+        List.concat_map
+          (fun (name, call) ->
+            let started = Unix.gettimeofday () in
+            for _ = 1 to 5 do call () done;
+            let usual = (Unix.gettimeofday () -. started) /. 5. in
+            let missing = ref 0 and interrupted = ref 0 in
+            for _ = 1 to 400 do
+              raised := false;
+              (try
+                 is_armed := true;
+                 timer (0.00001 +. Random.float usual);
+                 call ();
+                 if !raised then incr missing;
+                 is_armed := false
+               with Timeout -> incr interrupted);
+              timer 0.
+            done;
+            check (name ^ " is interrupted often enough") (!interrupted + !missing > 40);
+            if !missing > 0 then [ Printf.sprintf "%s: %d of %d" name !missing (!missing + !interrupted) ] else [])
+          calls)
+  in
+  Codex.close db;
+  check (String.concat ", " swallowed) (swallowed = [])

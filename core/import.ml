@@ -25,7 +25,7 @@ let run db inputs ~decode ~dry_run ~now =
     | id, duplicate -> { index; id = Some id; duplicate; error = None }
     (* SQLite may already have ended the transaction; going on would commit the rest singly. *)
     | exception error when Fault.is_storage error -> Fault.rethrow error
-    | exception error ->
+    | exception error when Fault.is_own error ->
         { index; id = None; duplicate = false; error = Some (Fault.message error) }
   in
   match
@@ -53,7 +53,7 @@ let parse text =
   else if Text.starts_with trimmed "[" then
     match Json.parse trimmed with
     | json -> Json.items json
-    | exception _ -> Fault.raise_ Validation "Invalid JSON array."
+    | exception error when Fault.is_own error -> Fault.raise_ Validation "Invalid JSON array."
   else
     Text.lines text
     |> List.mapi (fun index line ->
@@ -61,6 +61,6 @@ let parse text =
            else
              match Json.parse line with
              | json -> Some json
-             | exception _ ->
+             | exception error when Fault.is_own error ->
                  Fault.raise_ Validation ("Invalid JSON on line " ^ string_of_int (index + 1) ^ "."))
     |> List.filter_map Fun.id

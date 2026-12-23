@@ -110,4 +110,7 @@ let message = function Js.Exn.Error error -> message_of error | error -> display
 (** Whether a transaction could not begin because the caller has one open already. *)
 let is_nested error = Text.contains (message error) "within a transaction"
 
+(** Always, as nothing can interrupt JavaScript. *)
+let is_own _ = true
+
 let describe = function Js.Exn.Error error -> display error | error -> display error
