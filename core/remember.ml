@@ -30,7 +30,6 @@ let create db input (prepared : Store.prepared) ~certainty ~now : Belief.t =
     Store.insert db prepared ~source:input.source ~category:input.category ~certainty ~evidence:1
       ~provenance:input.provenance ~topic:input.topic ~now
   in
-  let provenance = Option.map Text.stored input.provenance in
   {
     id;
     claim = Text.stored input.claim;
@@ -42,8 +41,9 @@ let create db input (prepared : Store.prepared) ~certainty ~now : Belief.t =
     created_at = now;
     verified_at = now;
     superseded_by = None;
-    provenance;
-    origins = (match provenance with None -> [] | Some origin -> [ origin ]);
+    provenance = Option.map Text.stored input.provenance;
+    (* Kept as JSON, which has room for what follows a NUL. *)
+    origins = List.map Text.well_formed (Option.to_list input.provenance);
     deferred_until = None;
     topic = Option.map Text.stored input.topic;
     freshness = 1.;
@@ -59,16 +59,17 @@ let run db input ~proximity ~now =
   let prepared = Store.prepare input.claim in
   let belief, duplicate, matches =
     Nearby.transaction db (fun write ->
-        let found, matches =
-          Nearby.probe write db ~normalized:prepared.normalized ~vector:prepared.vector
-            ~duplicate:(not input.allow_duplicate) ~near:proximity ~threshold:Proximity.threshold
-        in
-        match found with
+        let known = if input.allow_duplicate then None else Store.same_claim db prepared.normalized in
+        match known with
         | Some id -> (reuse db id input ~now, true, [])
         | None ->
+            let matches =
+              if proximity then
+                Nearby.matches_within write db prepared.vector ~threshold:Proximity.threshold
+              else []
+            in
             let belief = create db input prepared ~certainty ~now in
-            Nearby.added write ~id:belief.id ~normalized:prepared.normalized
-              ~vector:prepared.vector;
+            Nearby.added write belief.id prepared.vector;
             (belief, false, matches))
   in
   if duplicate then { belief; duplicate; proximity = [] }

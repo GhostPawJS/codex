@@ -16,7 +16,7 @@ export function dump(path) {
 		return {
 			schema: all(
 				// Releases up to 0.8.0 do not have the last one.
-				"SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'beliefs_fts_%' AND name NOT IN ('beliefs_foreign_idx', 'beliefs_review_idx') ORDER BY name",
+				"SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'beliefs_fts_%' AND name NOT IN ('beliefs_foreign_idx', 'beliefs_review_idx', 'beliefs_claim_idx') ORDER BY name",
 			),
 			columns: all('PRAGMA table_info(beliefs)'),
 			beliefs: all('SELECT * FROM beliefs ORDER BY id'),

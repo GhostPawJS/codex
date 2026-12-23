@@ -75,13 +75,13 @@ let dismissals =
 let c_0 = Db.col 0 "a"
 let c_1 = Db.col 1 "b"
 let c_2 = Db.col 2 "c"
-let object_count = 16
+let object_count = 17
 
 let is_installed db =
   Option.value ~default:false
     (Db.one db
        "SELECT (SELECT count(*) FROM sqlite_master WHERE name IN \
-        ('query_aliases','beliefs','beliefs_fts','dismissals','beliefs_ai','beliefs_ad','beliefs_au','beliefs_origin_insert','beliefs_origin_update','beliefs_topic_idx','beliefs_active_idx','beliefs_verified_idx','beliefs_category_idx','beliefs_source_idx','beliefs_foreign_idx','beliefs_review_idx')) \
+        ('query_aliases','beliefs','beliefs_fts','dismissals','beliefs_ai','beliefs_ad','beliefs_au','beliefs_origin_insert','beliefs_origin_update','beliefs_topic_idx','beliefs_active_idx','beliefs_verified_idx','beliefs_category_idx','beliefs_source_idx','beliefs_foreign_idx','beliefs_review_idx','beliefs_claim_idx')) \
         + (SELECT count(*) FROM pragma_table_info('beliefs') WHERE name IN \
         ('superseded_reason','topic','provenance_sources')) AS a, (SELECT sql = ? FROM \
         sqlite_master WHERE name = 'beliefs_au') AS b"
@@ -175,6 +175,9 @@ let migrate db =
   Db.exec db
     ("CREATE INDEX IF NOT EXISTS beliefs_foreign_idx ON beliefs (superseded_by) WHERE "
     ^ Belief.has_foreign_entity);
+  Db.exec db
+    "CREATE INDEX IF NOT EXISTS beliefs_claim_idx ON beliefs (claim_normalized) WHERE superseded_by \
+     IS NULL";
   Db.exec db search
 
 (** Creates or upgrades the schema and rebuilds the search index. Joins an open transaction. *)

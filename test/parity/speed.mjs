@@ -17,6 +17,9 @@ const folder = mkdtempSync(join(tmpdir(), 'codex-speed-'));
 const fact = { source: 'explicit', category: 'fact' };
 const load = (directory, file) => import(pathToFileURL(resolve(directory, file)));
 
+// What the candidate adds to a database, which the reference must not profit from.
+const added = ['beliefs_foreign_idx', 'beliefs_review_idx', 'beliefs_claim_idx'];
+
 /** One database for all, written by the candidate. */
 async function seed(path) {
 	const api = await load(candidate, 'index.js');
@@ -36,6 +39,11 @@ async function node(directory, path) {
 	const [api, mcp] = [await load(directory, 'index.js'), await load(directory, 'mcp.js')];
 	const db = new DatabaseSync(path);
 	db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF');
+	const other = new DatabaseSync(path);
+	other.exec('PRAGMA synchronous=OFF');
+	const known = db
+		.prepare('SELECT claim FROM beliefs WHERE id = (SELECT MAX(id) / 2 FROM beliefs)')
+		.get().claim;
 	const operations = {
 		...hotPaths(api, db, createServer(mcp, db)),
 		'recall, one word': () => api.read.recall(db, 'solar'),
@@ -47,12 +55,27 @@ async function node(directory, path) {
 		listFlags: () => api.read.listFlags(db),
 		getStatus: () => api.read.getStatus(db),
 		getTrends: () => api.read.getTrends(db),
+		// Whatever a connection keeps in memory starts anew here.
+		'new connection, 3 × near': () => {
+			const fresh = new DatabaseSync(path);
+			for (const id of [5, 6, 7]) api.read.listBeliefProximity(fresh, id);
+			fresh.close();
+		},
+		'foreign write, 1 × near': () => {
+			other.exec('UPDATE beliefs SET evidence = evidence + 1 WHERE id = 9');
+			api.read.listBeliefProximity(db, 5);
+		},
+		'foreign write, 3 × near': () => {
+			other.exec('UPDATE beliefs SET evidence = evidence + 1 WHERE id = 9');
+			for (const id of [5, 6, 7]) api.read.listBeliefProximity(db, id);
+		},
 		duplicates: () =>
 			api.tools.reviewCodexToolHandler(db, { view: 'duplicates', crossEntity: true }),
 		confirmBelief: (i) => api.write.confirmBelief(db, 100 + i),
 		forgetBelief: (i) => api.write.forgetBelief(db, 500 + i),
 		correctBelief: (i) =>
 			api.write.correctBelief(db, 1000 + i, { claim: `Corrected claim ${i} about solar power` }),
+		'remember a known claim': () => api.write.remember(db, { claim: known, ...fact }),
 		'import of 500': (i) =>
 			api.write.importBeliefs(
 				db,
@@ -71,7 +94,10 @@ async function node(directory, path) {
 			const used = process.cpuUsage(before);
 			return [(used.user + used.system) / 1000, performance.now() - start];
 		},
-		close: () => db.close(),
+		close: () => {
+			other.close();
+			db.close();
+		},
 	};
 }
 
@@ -96,6 +122,9 @@ try {
 	const paths = ['native', 'npm', 'reference'].map((name) => join(folder, `${name}.db`));
 	await seed(paths[0]);
 	for (const path of paths.slice(1)) copyFileSync(paths[0], path);
+	const old = new DatabaseSync(paths[2]);
+	for (const index of added) old.exec(`DROP INDEX IF EXISTS ${index}`);
+	old.close();
 	const sides = [
 		native(paths[0]),
 		await node(candidate, paths[1]),

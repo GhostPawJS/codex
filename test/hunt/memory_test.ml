@@ -45,7 +45,7 @@ let%prop "the index in memory finds what comparing every vector finds" =
     (fun (steps, wanted, threshold) ->
       let index = Neighbours.create () and wanted = vector wanted in
       let file kept id vector =
-        Neighbours.add index id vector;
+        Neighbours.add index id vector ~at:0;
         kept @ [ (id, vector) ]
       in
       let kept =
@@ -163,12 +163,6 @@ let stored db =
   Db.all db "SELECT id, embedding FROM beliefs WHERE superseded_by IS NULL ORDER BY id" []
     (fun row -> (Db.int row 0, Db.vec row 1))
 
-let first_duplicate db claim =
-  Db.one db
-    "SELECT id FROM beliefs WHERE claim_normalized = ? AND superseded_by IS NULL ORDER BY id LIMIT 1"
-    [ Db.of_text (Text.normalize claim) ]
-    (fun row -> Db.int row 0)
-
 let%prop "searches stay right through every kind of write [budget 4s: a database file each]" =
   forall
     ~print:Print.(pair (list print_act) string)
@@ -193,17 +187,14 @@ let%prop "searches stay right through every kind of write [budget 4s: a database
                         if similarity >= 0.3 then Some (id, similarity) else None)
                       (stored db)
                   in
-                  let duplicate = first_duplicate db wanted in
-                  let probed =
+                  let within =
                     Nearby.transaction db (fun write ->
-                        fst
-                          (Nearby.probe write db ~normalized:(Text.normalize wanted) ~vector
-                             ~duplicate:true ~near:true ~threshold:0.3))
+                        Nearby.matches_within write db vector ~threshold:0.3)
                   in
-                  same (Nearby.matches db vector ~threshold:0.3) naive && probed = duplicate)
+                  same (Nearby.matches db vector ~threshold:0.3) naive && same within naive)
                 acts)))
 
-let%test_unit "everything is only read into memory for searches that repeat" =
+let%test_unit "everything is only read into memory for searches that repeat [budget 1s: a database of many beliefs]" =
   let path = Filename.temp_file "codex-memory" ".db" in
   Fun.protect
     ~finally:(fun () ->

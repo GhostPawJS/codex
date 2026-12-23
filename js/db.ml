@@ -162,6 +162,19 @@ let transaction db body =
          true));
   Option.get !result
 
+(** Has several statements see the same state. *)
+let reading db body =
+  if not (is_idle db) then body ()
+  else (
+    exec db "BEGIN";
+    match body () with
+    | result ->
+        exec db "COMMIT";
+        result
+    | exception error ->
+        (try exec db "ROLLBACK" with _ -> ());
+        Fault.rethrow error)
+
 (* {1 Opening} — command line and MCP server only. *)
 
 let sqlite_open : string -> bool -> t =

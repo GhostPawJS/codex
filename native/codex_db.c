@@ -251,6 +251,41 @@ value codex_scan(value stmt, value vector, value threshold, value similarity) {
   return Val_false;
 }
 
+/* What many vectors occupy: positions and weights, one vector after another */
+
+intnat codex_vectors_append(value positions, value weights, intnat count, value vector, intnat at,
+                            intnat size) {
+  uint8_t *position = Bytes_val(positions);
+  float *weight = (float *)Bytes_val(weights);
+  const char *source = String_val(vector);
+  /* Written always and kept if occupied: guessing costs more. */
+  for (intnat i = 0; i < size; i++) {
+    float x = component(source, at + i);
+    position[count] = (uint8_t)i;
+    weight[count] = x;
+    count += x != 0;
+  }
+  return count;
+}
+
+/* These add in the order of the dimensions, like codex_vec_similarity. */
+
+double codex_vectors_norm2(value weights, intnat first, intnat past) {
+  const float *weight = (const float *)Bytes_val(weights);
+  double sum = 0;
+  for (intnat i = first; i < past; i++) sum += (double)weight[i] * weight[i];
+  return sum;
+}
+
+double codex_vectors_dot(value positions, value weights, intnat first, intnat past, value vector) {
+  const uint8_t *position = Bytes_val(positions);
+  const float *weight = (const float *)Bytes_val(weights);
+  const float *other = (const float *)String_val(vector);
+  double sum = 0;
+  for (intnat i = first; i < past; i++) sum += (double)other[position[i]] * weight[i];
+  return sum;
+}
+
 /* Similar pairs: blocks of unit vectors, stored by dimension */
 
 enum { BLOCK = 512 };

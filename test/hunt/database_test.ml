@@ -79,6 +79,7 @@ let%test_unit "queries use the indexes made for them" =
         Hunt.Unit.check plan (Text.contains plan index)
       in
       uses "beliefs_foreign_idx" Recall.sql_foreign_entities;
+      uses "beliefs_claim_idx" Store.sql_same_claim;
       let superseded = " FROM beliefs WHERE " ^ Store.is_rarely_superseded in
       uses "USING COVERING INDEX beliefs" ("SELECT id" ^ superseded);
       uses "USING COVERING INDEX beliefs_review_idx" ("SELECT id, certainty, superseded_reason" ^ superseded);

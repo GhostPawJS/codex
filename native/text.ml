@@ -146,9 +146,12 @@ let lines text =
       if size > 0 && line.[size - 1] = '\r' then String.sub line 0 (size - 1) else line)
     (String.split_on_char '\n' text)
 
+(** With U+FFFD for half surrogate pairs, as SQLite takes it. *)
+let well_formed text = if String.contains text '\xed' then Unicode.well_formed text else text
+
 (** The text as it reads back from the database: well formed and ending at the first NUL. *)
 let stored text =
-  let text = if String.contains text '\xed' then Unicode.well_formed text else text in
+  let text = well_formed text in
   match String.index_opt text '\000' with Some at -> String.sub text 0 at | None -> text
 
 (** UTF-16 code units. *)

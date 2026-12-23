@@ -14,10 +14,11 @@ All notable changes to this project are documented here. The format follows
 
 - The engine is written in OCaml. The npm package is transpiled from it and keeps its API, types, `node:sqlite` storage and zero runtime dependencies. Commands, output, MCP replies and stored data are unchanged.
 - The Linux and macOS binaries are native executables of about 4 MB with SQLite built in. Linux binaries are static and also run on Alpine and other musl systems; they take time zones from the `tzdata` of the system and warn when it is missing. The Windows binary still embeds Node.js.
-- Databases get two more indexes, `beliefs_foreign_idx` and `beliefs_review_idx`, with the first write or `migrate`; that is reported as a schema upgrade. Older releases can still use the file, and a read works without them. The file grows by about 4%.
+- Databases get three more indexes, `beliefs_foreign_idx`, `beliefs_review_idx` and `beliefs_claim_idx`, with the first write or `migrate`; that is reported as a schema upgrade. Older releases can still use the file, and a read works without them. The file grows by about 8%.
 - Search, duplicate review, writes and imports are faster on large databases. With 100,000 beliefs a search takes about 0.3 s instead of 2.3 s, and an import of 20,000 beliefs takes seconds instead of minutes.
 - Opening for writing and `initCodexTables` rebuild the search index only when the schema changes or entries are missing, not every time.
 - A write that a read-only or locked database refuses once it is open reports `system_error` with exit code 1 instead of an internal error with exit code 70.
+- The native binaries treat ids beyond ±4·10¹⁸, which no database hands out, as the nearest number they can hold. The npm package treats them as before.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
 
 ### Fixed

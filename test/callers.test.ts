@@ -462,18 +462,18 @@ test('a query_only connection remembers beliefs, and notices every change and re
 		const prepare = db.prepare.bind(db);
 		db.prepare = (sql: string) => {
 			const statement = prepare(sql);
-			if (sql.startsWith('SELECT id, embedding FROM beliefs')) {
-				const all = statement.all.bind(statement);
-				statement.all = (...values: never[]) => {
+			if (sql.includes('group_concat(embedding')) {
+				const get = statement.get.bind(statement);
+				statement.get = (...values: never[]) => {
 					loads++;
-					return all(...values);
+					return get(...values);
 				};
 			}
 			return statement;
 		};
-		// The first search passes over the beliefs, the second keeps them, the others read nothing.
+		// The first search keeps the beliefs, the others read nothing.
 		for (let search = 0; search < 4; search++) assert.deepEqual(near(), [2]);
-		assert.equal(loads, 2);
+		assert.equal(loads, 1);
 		write.remember(writer, { claim: 'alpha tea fact once more', ...fact });
 		assert.deepEqual(near().sort(), [2, 3]);
 		db.close();
@@ -553,3 +553,58 @@ test('trends and flags are the same whether few or most beliefs are superseded',
 	}
 	db.close();
 });
+
+for (const encoding of ['UTF-8', 'UTF-16le'])
+	test(`vectors read in blocks compare like single ones (${encoding})`, () => {
+		const db = new DatabaseSync(':memory:');
+		db.exec(`PRAGMA encoding = '${encoding}'`);
+		initCodexTables(db);
+		const topics = ['tea', 'solar', 'deploys', 'gardens', 'Übung'];
+		write.importBeliefs(
+			db,
+			Array.from({ length: 5000 }, (_, i) => ({
+				claim: `Note ${i} on ${topics[i % 5]} and ${topics[(i * 7) % 3]} number ${i % 90}`,
+				...fact,
+			})),
+		);
+		const near = () =>
+			read
+				.listBeliefProximity(db, 1500, 5000, 0.4)
+				.map(({ id, similarity }) => [id, similarity] as const)
+				.sort(([a], [b]) => a - b);
+		const vectorOf = (blob: Uint8Array | null) =>
+			blob?.byteLength === 1024 ? new Float32Array(blob.slice().buffer) : undefined;
+		const one = () => {
+			const rows = db
+				.prepare('SELECT id, embedding FROM beliefs WHERE superseded_by IS NULL ORDER BY id')
+				.all() as { id: number; embedding: Uint8Array | null }[];
+			const origin = vectorOf(rows.find(({ id }) => id === 1500)?.embedding ?? null);
+			assert.ok(origin);
+			return rows.flatMap(({ id, embedding }) => {
+				const other = vectorOf(embedding);
+				if (id === 1500 || !other) return [];
+				let [dot, a, b] = [0, 0, 0];
+				origin.forEach((x, i) => {
+					const y = other[i] as number;
+					dot += x * y;
+					a += x * x;
+					b += y * y;
+				});
+				const similarity = dot / Math.sqrt(a * b);
+				return similarity < 0.4 ? [] : [[id, similarity] as const];
+			});
+		};
+		const found = one();
+		assert.ok(found.length > 100 && found.some(([id]) => id > 2048));
+		// Enough beliefs and searches for the blocks to be filed.
+		for (let search = 0; search < 20; search++) assert.deepEqual(near(), found);
+		write.remember(db, { claim: 'Note 1500 on tea and solar number 61', ...fact });
+		assert.deepEqual(near(), one());
+		// Only the block that holds these is read vector by vector.
+		db.exec("UPDATE beliefs SET embedding = x'' WHERE id = 1100");
+		db.exec('UPDATE beliefs SET embedding = zeroblob(2048) WHERE id = 1300');
+		db.exec('UPDATE beliefs SET superseded_by = 1 WHERE id % 11 = 0');
+		for (let search = 0; search < 20; search++) assert.deepEqual(near(), one());
+		assert.equal(db.isTransaction, false);
+		db.close();
+	});

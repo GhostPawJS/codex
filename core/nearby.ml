@@ -1,17 +1,12 @@
-(** Similar and identical active beliefs, for every write and proximity search.
+(** Similar active beliefs, for every write and proximity search.
 
-    A first search passes over the stored beliefs. If the next one finds the database unchanged, it
-    keeps what it reads, and the ones after it read memory. That is only trusted while SQLite's own
-    change counters stand still, and follows the writes made here. *)
+    What a search has read stays in memory for the next ones. Where a pass over the stored beliefs is
+    quick, that starts with the second search that finds the database unchanged. The memory is only
+    trusted while SQLite's own change counters stand still, and follows the writes made here. *)
 
 type revision = { total : float; version : int }
 
-type snapshot = {
-  mutable revision : revision;
-  neighbours : Neighbours.t;
-  mutable claims : (string, int list) Tbl.t option;
-      (** active beliefs by normalized claim, in id order, once a second write asks for them *)
-}
+type snapshot = { mutable revision : revision; neighbours : Neighbours.t }
 
 type memory =
   | Scanned of revision  (** searched then without keeping anything *)
@@ -39,14 +34,9 @@ let recollect db =
       (Some memory, now)
   | _ -> (None, now)
 
-let c_id = Db.col 0 "id"
-let c_normalized = Db.col 1 "claim_normalized"
-let c_embedding = Db.col 1 "embedding"
-
 let load db revision =
-  let snapshot = { revision; neighbours = Neighbours.create (); claims = None } in
-  Db.iter db Scan.sql [] (fun row ->
-      Neighbours.add snapshot.neighbours (Db.int row c_id) (Db.vec row c_embedding));
+  let snapshot = { revision; neighbours = Neighbours.create () } in
+  Scan.each db (Neighbours.add snapshot.neighbours);
   Slot.set memories db (Known snapshot);
   snapshot
 
@@ -60,46 +50,24 @@ let matches db vector ~threshold =
   else
     match recollect db with
     | Some (Known snapshot), _ -> search db snapshot vector ~threshold
-    | Some (Scanned _), now -> search db (load db now) vector ~threshold
-    | None, now ->
+    | None, now when Scan.is_quick ->
         Slot.set memories db (Scanned now);
         Scan.run db vector ~threshold
-
-let ids_of claims normalized = Option.value (Tbl.find claims normalized) ~default:[]
-
-let claims db snapshot =
-  match snapshot.claims with
-  | Some claims -> claims
-  | None ->
-      let claims = Tbl.create () in
-      Db.iter db
-        "SELECT id, claim_normalized FROM beliefs WHERE superseded_by IS NULL ORDER BY id DESC" []
-        (fun row ->
-          let normalized = Db.text row c_normalized in
-          Tbl.set claims normalized (Db.int row c_id :: ids_of claims normalized));
-      snapshot.claims <- Some claims;
-      claims
+    | _, now -> search db (load db now) vector ~threshold
 
 (* {1 Writes} *)
 
-type change = Removed of { id : int; normalized : string } | Added of { id : int; normalized : string; vector : Vec.t }
+type change = Removed of int | Added of int * Vec.t
 
 (** A write in progress: the memory found valid within it, and what it does to active beliefs. *)
 type write = { idle : bool; mutable memory : memory option; mutable changes : change list }
 
-let removed write ~id ~normalized = write.changes <- Removed { id; normalized } :: write.changes
-let added write ~id ~normalized ~vector = write.changes <- Added { id; normalized; vector } :: write.changes
+let removed write id = write.changes <- Removed id :: write.changes
+let added write id vector = write.changes <- Added (id, vector) :: write.changes
 
-let apply { neighbours; claims; _ } = function
-  | Added { id; normalized; vector } ->
-      Neighbours.add neighbours id (Some vector);
-      Option.iter (fun claims -> Tbl.set claims normalized (ids_of claims normalized @ [ id ])) claims
-  | Removed { id; normalized } ->
-      Neighbours.remove neighbours id;
-      Option.iter
-        (fun claims ->
-          Tbl.set claims normalized (List.filter (( <> ) id) (ids_of claims normalized)))
-        claims
+let apply neighbours = function
+  | Added (id, vector) -> Neighbours.add neighbours id (Some vector) ~at:0
+  | Removed id -> Neighbours.remove neighbours id
 
 (** Has the memory follow a committed write, instead of everything being read again. *)
 let follow db changes memory =
@@ -107,7 +75,7 @@ let follow db changes memory =
   | now, Scanned before -> if now.version = before.version then Slot.set memories db (Scanned now)
   | now, Known snapshot ->
       if now.version = snapshot.revision.version && Option.is_some (Slot.find memories db) then (
-        List.iter (apply snapshot) (List.rev changes);
+        List.iter (apply snapshot.neighbours) (List.rev changes);
         if not (Neighbours.is_worn snapshot.neighbours) then snapshot.revision <- now)
   (* Another connection may have locked the file since. The write is committed all the same, and the
      memory, whose revision has passed, is no longer used. *)
@@ -131,27 +99,14 @@ let unrelated db run =
   Option.iter (follow db []) memory;
   result
 
-let sql_identical =
-  "SELECT id FROM beliefs WHERE claim_normalized = ? AND superseded_by IS NULL ORDER BY id LIMIT 1"
-
-let identical db write normalized =
+(** Every match in id order, within a write, whose memory then follows it. *)
+let matches_within write db vector ~threshold =
   match write.memory with
-  | Some (Known snapshot) -> List.nth_opt (ids_of (claims db snapshot) normalized) 0
-  | _ -> Db.one db sql_identical [ Db.of_text normalized ] (fun row -> Db.int row c_id)
-
-(** The first active belief with the same normalized claim, else every match in id order.
-    Runs inside the write transaction, whose snapshot then follows the write. *)
-let probe write db ~normalized ~vector ~duplicate ~near ~threshold =
-  match if duplicate then identical db write normalized else None with
-  | Some _ as existing -> (existing, [])
-  | None when not near -> (None, [])
-  | None -> (
-      match write.memory with
-      | Some (Known snapshot) -> (None, search db snapshot vector ~threshold)
-      | Some (Scanned revision) ->
-          let snapshot = load db revision in
-          write.memory <- Some (Known snapshot);
-          (None, search db snapshot vector ~threshold)
-      | None ->
-          if write.idle then write.memory <- Some (Scanned (revision db));
-          (None, Scan.run db vector ~threshold))
+  | Some (Known snapshot) -> search db snapshot vector ~threshold
+  | None when Scan.is_quick || not write.idle ->
+      if write.idle then write.memory <- Some (Scanned (revision db));
+      Scan.run db vector ~threshold
+  | _ ->
+      let snapshot = load db (revision db) in
+      write.memory <- Some (Known snapshot);
+      search db snapshot vector ~threshold

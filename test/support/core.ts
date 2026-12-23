@@ -201,11 +201,6 @@ export const computeReviewPriority = (freshness: number, flags: string[]): numbe
 export const installSchema = (connection: CodexDb): void => schema.ensure(connection);
 export const withTransaction = <T>(connection: CodexDb, run: () => T): T =>
 	db.transaction(connection, run);
-interface Postings {
-	slots: Int32Array;
-	weights: Float32Array;
-	count: number;
-}
 interface Vectors {
 	ids: number[];
 	vectors: Float32Array[];
@@ -222,11 +217,10 @@ export const currentVectors = (connection: CodexDb): Vectors => {
 	const snapshot = memory?.TAG === 1 ? memory._0 : nearby.load(owner, revision);
 	const view = views.get(snapshot) ?? { ids: [], vectors: [], norms: [] };
 	views.set(snapshot, view);
-	const { ids, norms, dimensions } = snapshot.neighbours;
-	const vectors: Float32Array[] = ids.map(() => new Float32Array(dimensions.length));
-	dimensions.forEach(({ slots, weights, count }: Postings, dimension: number) => {
-		for (let at = 0; at < count; at++)
-			(vectors[slots[at] as number] as Float32Array)[dimension] = weights[at] as number;
+	const { ids, norms, vectors: kept } = snapshot.neighbours;
+	const vectors: Float32Array[] = ids.map((_: number, slot: number) => {
+		const { blocks, places } = kept.form._0;
+		return blocks[slot].slice(places[slot], places[slot] + embedding.dimension);
 	});
 	const isKept = (_: unknown, slot: number) => norms[slot] !== neighbours.gone;
 	return Object.assign(view, {

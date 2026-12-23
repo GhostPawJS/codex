@@ -10,6 +10,15 @@ let reload db id ~now ~action =
   | Some belief -> belief
   | None -> Fault.other (action ^ " belief could not be reloaded.")
 
+let sql_same_claim =
+  "SELECT id FROM beliefs WHERE claim_normalized = ? AND superseded_by IS NULL ORDER BY id LIMIT 1"
+
+let c_id = Db.col 0 "id"
+
+(** The first active belief with this normalized claim. *)
+let same_claim db normalized =
+  Db.one db sql_same_claim [ Db.of_text normalized ] (fun row -> Db.int row c_id)
+
 (* True for every value but NULL. Unlike IS NOT NULL, a range makes SQLite use the index on this
    column, where it finds a few superseded beliefs without reading the others. *)
 let is_rarely_superseded = "superseded_by >= -9223372036854775808"

@@ -25,7 +25,7 @@ type sort_key
 
 external sort_key : string -> sort_key = "%identity"
 external compare_keys : sort_key -> sort_key -> int = "localeCompare" [@@mel.send]
-external well_formed : string -> string = "toWellFormed" [@@mel.send]
+external to_well_formed : string -> string = "toWellFormed" [@@mel.send]
 
 let concat separator list =
   match list with
@@ -83,9 +83,12 @@ let opens_word words token = starts_with words token || contains words (" " ^ to
 let as_column : string -> string =
   [%mel.raw "text => (Number.isInteger(text) ? text.toFixed(1) : String(text))"]
 
+(** With U+FFFD for half surrogate pairs, as SQLite takes it. *)
+let well_formed text = to_well_formed (as_column text)
+
 (** The text as it reads back from the database: well formed and ending at the first NUL. *)
 let stored text =
-  let text = well_formed (as_column text) in
+  let text = well_formed text in
   match index_of text "\000" with -1 -> text | at -> slice text 0 at
 
 (** UTF-16 code units. *)

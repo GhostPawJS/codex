@@ -496,25 +496,28 @@ CLI, SKILL.md and plugin manifests are generated from this registry
 ## Performance
 
 CPU time per call (median) with 10,000 beliefs in a file, on Node 24.14.0 and an
-Apple M5 that was busy with other work. All three ran in turns on copies of the
-same database; in brackets is the time saved against release 0.8.0:
+Apple M5 that was very busy with other work. All three ran in turns, each on its
+own copy of the database; in brackets is the time saved against release 0.8.0:
 
 | Operation | 0.8.0 | npm package | Native library |
 |---|---:|---:|---:|
-| `read.recall` | 67 ms | 5.0 ms (93%) | 3.3 ms (95%) |
-| MCP `tools/call` search | 59 ms | 4.9 ms (92%) | 3.3 ms (94%) |
-| Search that matches nothing, typos included | 153 ms | 15 ms (90%) | 12 ms (92%) |
-| `inspect_codex_item` | 3.6 ms | 0.55 ms (85%) | 0.38 ms (89%) |
-| `write.remember` (includes proximity scan) | 8.2 ms | 0.71 ms (91%) | 0.50 ms (94%) |
-| `write.correctBelief` | 16 ms | 0.96 ms (94%) | 0.46 ms (97%) |
-| Import of 500 beliefs | 1.9 s | 32 ms (98%) | 29 ms (99%) |
-| `review_codex` status | 10 ms | 5.8 ms (43%) | 1.5 ms (85%) |
-| `read.listFlags` | 38 ms | 20 ms (48%) | 7.2 ms (81%) |
-| Duplicates among 1,000 beliefs | 2.8 s | 76 ms (97%) | 7.8 ms (99.7%) |
+| `read.recall` | 95 ms | 7.8 ms (92%) | 4.8 ms (95%) |
+| MCP `tools/call` search | 100 ms | 8.5 ms (92%) | 5.8 ms (94%) |
+| Search that matches nothing, typos included | 267 ms | 25 ms (91%) | 20 ms (93%) |
+| `inspect_codex_item` | 5.3 ms | 1.7 ms (69%) | 0.79 ms (85%) |
+| `write.remember` (includes proximity scan) | 11 ms | 1.4 ms (87%) | 0.93 ms (91%) |
+| `write.remember` of something already known | 2.8 ms | 0.13 ms (96%) | 0.06 ms (98%) |
+| `write.correctBelief` | 23 ms | 3.7 ms (84%) | 0.95 ms (96%) |
+| Import of 500 beliefs | 2.9 s | 78 ms (97%) | 67 ms (98%) |
+| `review_codex` status | 21 ms | 9.5 ms (55%) | 2.6 ms (88%) |
+| `read.listFlags` | 71 ms | 32 ms (56%) | 12 ms (83%) |
+| Duplicates among 1,000 beliefs | 3.0 s | 64 ms (98%) | 8.8 ms (99.7%) |
 
-Remembering, correcting and inspecting are this quick while nothing else writes to
-the database in between; a call after a foreign write reads all vectors again and
-costs as much as in 0.8.0.
+Inspecting, correcting and remembering something new are this quick while nothing
+else writes to the database in between. The first such call on a connection or after
+a foreign write compares with every vector in the file: 23 ms in 0.8.0, 22 ms in
+npm, 8 ms natively. `write.forgetBelief` takes about 0.3 ms everywhere; it has more
+indexes to keep up to date than in 0.8.0.
 
 A whole command, from process start to exit, where an empty `node` alone takes
 about 45 ms:
