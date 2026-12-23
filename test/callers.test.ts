@@ -704,3 +704,31 @@ test('timers may be numbers, as in browsers', () => {
 	});
 	assert.equal(run.stdout.trim(), '2 true', run.stderr);
 });
+
+test('a source or category that only looks right as text is refused', () => {
+	const db = memory('black tea');
+	for (const [source, category] of [
+		[['explicit'], 'fact'],
+		['explicit', ['fact']],
+	]) {
+		const input = { claim: 'green tea', source: wrong(source), category: wrong(category) };
+		assert.throws(() => write.remember(db, input), { name: 'CodexValidationError' });
+		assert.throws(() => write.correctBelief(db, 1, input), { name: 'CodexValidationError' });
+		assert.equal(write.importBeliefs(db, [input]).committed, false);
+	}
+	assert.equal(read.listBeliefs(db).length, 1);
+});
+
+test('merging into a belief ignores the category, and takes any iterable of any object', () => {
+	const db = memory('black tea', 'green tea', 'white tea');
+	class Input {
+		beliefIds = new Set([1, 2]);
+		get claim() {
+			return 'all teas';
+		}
+	}
+	const merged = write.mergeBeliefs(db, wrong(new Input()));
+	assert.equal(merged.claim, 'all teas');
+	const input = { beliefIds: [merged.id], successorId: 3, category: wrong('no category') };
+	assert.equal(write.mergeBeliefs(db, input).category, 'fact');
+});

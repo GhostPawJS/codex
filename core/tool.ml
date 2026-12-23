@@ -274,7 +274,7 @@ let invalid_input (schema : Json_schema.t) input =
         if not (List.mem name schema.required || name = "beliefId" || Json.has input name) then None
         else
           let value =
-            match property.enum with
+            match Json_schema.choices property with
             | first :: _ -> first
             | [] -> (
                 match (Json_schema.kind_name property, name) with

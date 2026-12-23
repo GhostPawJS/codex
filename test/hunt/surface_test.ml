@@ -13,7 +13,7 @@ let gen_value (schema : Json_schema.t) =
   Gen.(
     let any = Text_test.gen_json in
     let fitting (schema : Json_schema.t) =
-      match (schema.enum, Json_schema.kind_name schema) with
+      match (Json_schema.choices schema, Json_schema.kind_name schema) with
       | (_ :: _ as values), _ -> oneof_list values
       | [], ("integer" | "number") ->
           map Json.number (oneof_list [ 0.; 1.; 2.; 3.; -1.; 0.5; 20.; 1e6; 1e18; 1e30; -1e30; 1.75e12 ])

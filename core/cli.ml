@@ -71,7 +71,7 @@ let argument command ~positional (key, (schema : Json_schema.t)) : Args.argument
     | "boolean" -> Boolean
     | _ -> Any
   in
-  let is_array = schema.types = [ "array" ] in
+  let is_array = Json_schema.kinds schema = [ "array" ] in
   let item = match schema.items with Some items when is_array -> items | _ -> schema in
   let item_name = match Json_schema.kind_name item with "" -> "string" | name -> name in
   let parse =
@@ -94,7 +94,7 @@ let argument command ~positional (key, (schema : Json_schema.t)) : Args.argument
     description =
       Option.value schema.description ~default:""
       ^ if required && not positional then " (required)" else "";
-    enum = List.map Json.display schema.enum;
+    enum = List.map Json.display (Json_schema.choices schema);
     file = is_import command && key = "input";
     parse;
   }
@@ -190,7 +190,7 @@ let one_line text = Text.replace_spaces text
 
 let describe (tool : Tools.t) =
   let row (key, (schema : Json_schema.t)) =
-    let kind = match schema.types with [] -> "oneOf" | types -> Text.concat "," types in
+    let kind = match Json_schema.kinds schema with [] -> "oneOf" | types -> Text.concat "," types in
     key ^ " | " ^ kind ^ " | "
     ^ string_of_bool (List.mem key tool.schema.required)
     ^ " | "

@@ -29,15 +29,15 @@ let heading (tool : Tools.t) =
   "## " ^ tool.name ^ " (CLI: ghostpaw-codex " ^ command ^ ")"
 
 let rec type_name (schema : Json_schema.t) =
-  match (schema.types, schema.items) with
+  match (Json_schema.kinds schema, schema.items) with
   | [ "array" ], Some items -> "array of " ^ type_name items
   | [], _ -> "any"
   | types, _ -> Text.concat "," types
 
 let row (schema : Json_schema.t) (name, (property : Json_schema.t)) =
   let values =
-    if List.is_empty property.enum then ""
-    else Text.concat ", " (List.map Json.display property.enum) ^ ". "
+    if List.is_empty (Json_schema.choices property) then ""
+    else Text.concat ", " (List.map Json.display (Json_schema.choices property)) ^ ". "
   in
   let description = Option.value property.description ~default:"" in
   let description = Text.replace_all (Text.replace_all description "|" "\\|") "\n" " " in

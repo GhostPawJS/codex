@@ -7,8 +7,9 @@ let topic = function
 
 let claim claim = if Text.is_blank claim then Fault.raise_ Validation "Belief claim must not be empty."
 
-let source name =
-  match Kinds.source_of_name name with
+(** [is_text] is false for the display of something else, which never names one. *)
+let source ?(is_text = true) name =
+  match if is_text then Kinds.source_of_name name else None with
   | Some source -> source
   | None ->
       Fault.raise_ Validation
@@ -16,8 +17,8 @@ let source name =
         ^ Text.concat ", " Kinds.source_names
         ^ ".")
 
-let category name =
-  match Kinds.category_of_name name with
+let category ?(is_text = true) name =
+  match if is_text then Kinds.category_of_name name else None with
   | Some category -> category
   | None -> Fault.raise_ Validation ("Unsupported belief category: " ^ name ^ ".")
 

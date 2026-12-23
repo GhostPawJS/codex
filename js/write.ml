@@ -32,7 +32,7 @@ let forgetBelief db id options =
 (* The ids may come as any iterable, such as a set. *)
 let with_listed_ids : Json.t -> Json.t =
   [%mel.raw
-    {|input => (Array.isArray(input.beliefIds) ? input : { ...input, beliefIds: Array.from(input.beliefIds ?? []) })|}]
+    {|input => (Array.isArray(input.beliefIds) ? input : Object.create(input, { beliefIds: { value: Array.from(input.beliefIds ?? []) } }))|}]
 
 let mergeBeliefs db input options =
   let input = with_listed_ids input in

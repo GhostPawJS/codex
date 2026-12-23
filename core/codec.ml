@@ -202,12 +202,15 @@ let certainty_field json =
   field json "certainty" (fun value -> if Json.is_number value then Json.to_number value else Num.nan)
 
 (* Checks run in the documented order, so the first problem reported is stable. *)
+let source value = Validate.source ~is_text:(Json.is_text value) (Json.display value)
+let category value = Validate.category ~is_text:(Json.is_text value) (Json.display value)
+
 let remember_input json : Remember.input =
   let topic = topic_field json in
   let claim = Json.to_text (Json.get json "claim") in
   Validate.claim claim;
-  let source = Validate.source (Json.display (Json.get json "source")) in
-  let category = Validate.category (Json.display (Json.get json "category")) in
+  let source = source (Json.get json "source") in
+  let category = category (Json.get json "category") in
   {
     claim;
     source;
@@ -230,8 +233,8 @@ let import_item json =
       Fault.raise_ Validation "provenance must be a string."
     else remember_input json
 
-let source_field json = field json "source" (fun value -> Validate.source (Json.display value))
-let category_field json = field json "category" (fun value -> Validate.category (Json.display value))
+let source_field json = field json "source" source
+let category_field json = field json "category" category
 
 let correction json : Revise.correction =
   let topic = topic_field json in
@@ -245,16 +248,17 @@ let correction json : Revise.correction =
   }
 
 let merge json : Revise.merge =
-  let topic = topic_field json in
+  let topic = topic_field json and successor = successor_field json in
   {
     ids = List.map Json.to_int (Json.items (Json.get json "beliefIds"));
     claim = text_field json "claim";
     source = source_field json;
-    category = category_field json;
+    (* A belief that exists keeps its category. *)
+    category = (if successor = None then category_field json else None);
     certainty = certainty_field json;
     provenance = text_field json "provenance";
     topic;
-    successor = successor_field json;
+    successor;
   }
 
 let recall_options json : Recall.options =
@@ -270,8 +274,8 @@ let recall_options json : Recall.options =
        if Json.is_undefined topic then None
        else if Json.is_null topic then Some None
        else Some (Some (Json.to_text topic)));
-    category = filter "category" Validate.category;
-    source = filter "source" Validate.source;
+    category = filter "category" (fun name -> Validate.category name);
+    source = filter "source" (fun name -> Validate.source name);
     prefix = text_field json "prefix";
     raw_fts = Json.is_truthy (Json.get json "fts");
     limit = Option.fold (number_field json "limit") ~some:Slice.whole ~none:d.limit;
