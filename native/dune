@@ -12,9 +12,9 @@
    (run ocaml %{dep:gen/target.ml} %{system} %{architecture}))))
 
 (library
- (name codex)
+ (name codex_engine)
  (modes native)
- (public_name ghostpaw-codex)
+ (public_name ghostpaw-codex.engine)
  (ocamlopt_flags
   (:standard -O3 -unsafe -inline 200))
  (foreign_stubs

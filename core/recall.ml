@@ -48,26 +48,32 @@ type weights = {
 let weight_of weights token =
   match Tbl.find weights.table token with Some weight -> weight | None -> 1.
 
-(* FTS stays the outer loop; the covering index answers "active?" without touching wide rows. *)
-let from_active_matches =
-  " FROM beliefs_fts CROSS JOIN beliefs INDEXED BY beliefs_active_idx ON beliefs.id = \
-   beliefs_fts.rowid WHERE beliefs_fts MATCH ? AND beliefs.superseded_by IS NULL"
+(* Leaving out a few superseded beliefs is quicker than looking up every match. Otherwise FTS stays
+   the outer loop, and the covering index answers "active?" without touching wide rows. *)
+let from_active_matches ~few =
+  if few then
+    " FROM beliefs_fts WHERE beliefs_fts MATCH ? AND rowid NOT IN (SELECT id FROM beliefs WHERE "
+    ^ Store.is_rarely_superseded ^ ")"
+  else
+    " FROM beliefs_fts CROSS JOIN beliefs INDEXED BY beliefs_active_idx ON beliefs.id = \
+     beliefs_fts.rowid WHERE beliefs_fts MATCH ? AND beliefs.superseded_by IS NULL"
 
-let sql_frequency = "SELECT COUNT(*) AS id" ^ from_active_matches
-let sql_ranked =
-  "SELECT beliefs_fts.rowid AS id" ^ from_active_matches ^ " ORDER BY bm25(beliefs_fts) LIMIT ?"
+let sql_frequency ~few = "SELECT COUNT(*) AS id" ^ from_active_matches ~few
+
+let sql_ranked ~few =
+  "SELECT beliefs_fts.rowid AS id" ^ from_active_matches ~few ^ " ORDER BY bm25(beliefs_fts) LIMIT ?"
 
 let count db sql arguments =
   Option.value ~default:0 (Db.one db sql arguments (fun row -> Db.int row c_id))
 
-let weigh db tokens =
+let weigh db tokens ~few =
   let table = Tbl.create () in
   List.iter (fun token -> Tbl.set table token 1.) tokens;
   let total = count db "SELECT COUNT(*) AS id FROM beliefs WHERE superseded_by IS NULL" [] in
   let measured =
     List.map
       (fun token ->
-        let frequency = count db sql_frequency [ Db.of_text (token ^ "*") ] in
+        let frequency = count db (sql_frequency ~few) [ Db.of_text (token ^ "*") ] in
         (* Corpus-wide means at least twenty documents and at most one exception. *)
         let common = total >= 20 && frequency >= total - 1 in
         let ratio = float_of_int (total + 1) /. float_of_int (frequency + 1) in
@@ -89,14 +95,14 @@ let weigh db tokens =
 let quote text = "\"" ^ Text.replace_all text "\"" "\"\"" ^ "\""
 
 (** Best rank of every belief over phrase, all-words and any-prefix searches. *)
-let lexical_ranks db tokens literal =
+let lexical_ranks db tokens literal ~few =
   let phrase = quote (Text.concat " " tokens) in
   let words = Text.concat " " (List.map quote (Text.words literal)) in
   let prefixes = Text.concat " OR " (List.map (fun token -> quote token ^ "*") tokens) in
   let ranks = Tbl.create () in
   let search expression =
     match
-      Db.all db sql_ranked
+      Db.all db (sql_ranked ~few)
         [ Db.of_text expression; Db.of_int candidate_cap ]
         (fun row -> Db.int row c_id)
     with
@@ -188,11 +194,6 @@ let near_matches db tokens =
   let shortest = List.fold_left (fun least token -> min least token.length) max_int tokens in
   let longest = List.fold_left (fun most token -> max most token.length) 0 tokens in
   let is_near_any text =
-    let length = Text.length text in
-    length >= 4
-    && length >= shortest - 2
-    && length <= longest + 2
-    &&
     match Tbl.find known text with
     | Some near -> near
     | None ->
@@ -201,8 +202,10 @@ let near_matches db tokens =
         Tbl.set known text near;
         near
   in
+  let shortest = Int.max 4 (shortest - 2) and longest = longest + 2 in
   Db.all db "SELECT id, claim FROM beliefs WHERE superseded_by IS NULL ORDER BY id" [] (fun row ->
-      if List.exists is_near_any (Text.tokens (Db.text row c_claim)) then Some (Db.int row c_id)
+      if Text.has_token (Db.text row c_claim) ~shortest ~longest is_near_any then
+        Some (Db.int row c_id)
       else None)
   |> List.filter_map Fun.id
 
@@ -346,7 +349,8 @@ let search db query options ~now =
   in
   if List.is_empty tokens then nothing
   else
-    let weights = weigh db tokens in
+    let few = Store.has_few_superseded db in
+    let weights = weigh db tokens ~few in
     let ranks, extra =
       match exact with
       | Some ranks -> (ranks, [])
@@ -355,7 +359,7 @@ let search db query options ~now =
             if not (List.is_empty weights.informative) && not weights.common_only then weights.informative
             else tokens
           in
-          let ranks = lexical_ranks db searched text in
+          let ranks = lexical_ranks db searched text ~few in
           let near = if Tbl.size ranks = 0 then near_matches db tokens else [] in
           (ranks, near @ entity_matches db leading)
     in

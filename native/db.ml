@@ -16,13 +16,16 @@ external step : statement -> bool = "codex_db_step"
 external reset : statement -> unit = "codex_db_reset" [@@noalloc]
 external last_rowid : handle -> int = "codex_db_rowid" [@@noalloc]
 external changes : handle -> int = "codex_db_changes" [@@noalloc]
+external sqlite_idle : handle -> bool = "codex_db_idle" [@@noalloc]
 external int : row -> col -> int = "codex_col_int" [@@noalloc]
-external real : row -> (col[@untagged]) -> (float[@unboxed]) = "codex_col_real_byte" "codex_col_real" [@@noalloc]
+external real : row -> (col[@untagged]) -> (float[@unboxed]) = "codex_no_bytecode" "codex_col_real" [@@noalloc]
 external text : row -> col -> string = "codex_col_text"
 external blob : row -> col -> string = "codex_col_blob"
 external is_null : row -> col -> bool = "codex_col_null" [@@noalloc]
 
 type cached = { statement : statement; mutable busy : bool }
+
+type kept = Kept : 'a Type.Id.t * 'a -> kept
 
 type t = {
   handle : handle;
@@ -31,6 +34,7 @@ type t = {
   mutable patient : bool;
   mutable running : int;  (** statements being stepped through right now *)
   mutable is_open : bool;
+  mutable kept : kept list;  (** see {!Slot} *)
 }
 
 (* {1 Connections} *)
@@ -39,7 +43,7 @@ type mode = Write | Read
 
 let connect path mode =
   let handle = sqlite_open path (match mode with Write -> 0 | Read -> 1) in
-  { handle; statements = Hashtbl.create 32; depth = 0; patient = false; running = 0; is_open = true }
+  { handle; statements = Hashtbl.create 32; depth = 0; patient = false; running = 0; is_open = true; kept = [] }
 
 let open_write path = connect path Write
 let open_read path = connect path Read
@@ -63,6 +67,7 @@ let close db =
   demand_open db;
   if db.running > 0 then Fault.other "database is in use";
   db.is_open <- false;
+  db.kept <- [];
   Hashtbl.iter (fun _ cached -> finalize cached.statement) db.statements;
   Hashtbl.reset db.statements;
   sqlite_close db.handle
@@ -70,6 +75,11 @@ let close db =
 let exec db sql =
   demand_open db;
   sqlite_exec db.handle sql
+
+(** Whether no transaction is open, not even one that a caller began with {!exec}. *)
+let is_idle db =
+  demand_open db;
+  sqlite_idle db.handle
 
 let prepare db sql =
   demand_open db;

@@ -1,9 +1,9 @@
 (** The process time zone. *)
 
-external seconds : (float[@unboxed]) -> (float[@unboxed]) = "codex_zone_byte" "codex_zone_offset"
+external seconds : (float[@unboxed]) -> (float[@unboxed]) = "codex_no_bytecode" "codex_zone_offset"
 [@@noalloc]
 
-external abbreviation : (float[@unboxed]) -> string = "codex_zone_name_byte" "codex_zone_name"
+external abbreviation : (float[@unboxed]) -> string = "codex_no_bytecode" "codex_zone_name"
 
 (** Whether [TZ] is a name like [Europe/Berlin], not a path or a rule like [EST5EDT,M3.2.0/2,M11.1.0/2]. *)
 let is_name zone =

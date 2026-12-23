@@ -68,7 +68,7 @@
 		"sea": "node scripts/sea/build.mjs",
 		"sea:smoke": "node scripts/sea/smoke.mjs",
 		"sea:bench": "node scripts/sea/bench.mjs",
-		"test:hunt": "opam exec -- dune build @test/hunt/runtest",
+		"test:hunt": "opam exec -- dune build @test/hunt/runtest @test/library/runtest",
 		"test:native": "CODEX_CLI=_build/default/bin/main.exe npm run test:cli",
 		"test:cli": "node --experimental-strip-types --test --test-reporter=dot 'test/surface/*.test.ts' 'test/surfaces/cli*.test.ts'"
 	},

@@ -155,7 +155,7 @@ type upgrade = { before : int; after : int }
 
 (** Opens for writing, creating or upgrading the schema first. [force] rebuilds the search index
     even when the schema is current. *)
-let open_write ?(force = false) path =
+let create ?(force = false) path =
   if path <> memory then create_file path;
   let db = Db.open_write path in
   Db.be_patient db;
@@ -170,15 +170,19 @@ let open_write ?(force = false) path =
           Schema.install db;
           { before; after = schema_version db })
   with
-  | upgrade ->
-      if upgrade.before > 0 && upgrade.before <> upgrade.after then
-        Host.err
-          ("Codex database schema upgraded (" ^ string_of_int upgrade.before ^ " -> "
-         ^ string_of_int upgrade.after ^ ").\n");
-      (db, upgrade)
+  | upgrade -> (db, upgrade)
   | exception error ->
       Db.close db;
       Fault.rethrow error
+
+(** Like {!create}, and tells the user about an upgrade. *)
+let open_write ?force path =
+  let db, upgrade = create ?force path in
+  if upgrade.before > 0 && upgrade.before <> upgrade.after then
+    Host.err
+      ("Codex database schema upgraded (" ^ string_of_int upgrade.before ^ " -> "
+     ^ string_of_int upgrade.after ^ ").\n");
+  (db, upgrade)
 
 let write path run = closing (fst (open_write path)) run
 

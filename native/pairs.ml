@@ -9,7 +9,7 @@ external fill : Vec.t array -> int -> int -> int -> Bytes.t -> unit = "codex_pai
 
 (** Members of the block, up to a count, that may reach the floor with a vector; returns how many. *)
 external scan : Bytes.t -> int -> Vec.t -> (float[@unboxed]) -> Bytes.t -> int
-  = "codex_pairs_scan_byte" "codex_pairs_scan"
+  = "codex_no_bytecode" "codex_pairs_scan"
 [@@noalloc]
 
 (** Calls [visit earlier later] for every pair at least [floor ()] similar, and possibly for some

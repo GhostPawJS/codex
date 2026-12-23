@@ -31,7 +31,8 @@ and with Melange for the npm package.
 
 - `core/`: all behavior and no platform code: storage and domain model (`schema`, `store`, `belief`, `remember`, `revise`, `recall`, `proximity`, `review`), tools (`tool`, `tools`, `guides`), surfaces (`cli`, `manual`, `mcp`, `skill`).
 - `native/`, `js/`: the platform modules `core/` relies on (`Db`, `Text`, `Num`, `Json`, `Zone`, `Vec`, `Host`, …), same names and interfaces on both sides. `native/` binds the SQLite in `vendor/sqlite/`; `js/` binds `node:sqlite` and adds the JavaScript API in `js/entry/`.
-- `bin/`: the native command line. The OCaml library is `ghostpaw-codex`.
+- `lib/`: the public OCaml library `ghostpaw-codex` (module `Codex`), documented in `codex.mli`. The engine below it is `ghostpaw-codex.engine` and may change at any time.
+- `bin/`: the native command line.
 - `types/`: TypeScript declarations of the npm package.
 - `native/unicode_data.ml` is generated from Node's Unicode tables by `scripts/unicode/generate.mjs`.
 - `scripts/npm/`: npm bundle; `scripts/release/`: Linux and macOS binaries; `scripts/sea/`: Windows binary, smoke test, startup benchmark.
@@ -49,7 +50,7 @@ gzip size budgets (`budgets.json`), the public API snapshot
 (`api-surface.json`), a packed-tarball consumer install and cold-start budgets.
 Use node:test and node:assert, with *.test.ts in `test/`. `npm run test:native`
 runs the command-line tests against the native binary. `npm run test:hunt` runs
-the OCaml suites in `test/hunt/`: properties that compare the engine with plain
+the OCaml suites in `test/hunt/` and `test/library/`: properties that compare the engine with plain
 reference versions, a model of all writes, cost limits, several domains, and the
 native binary under crashes and crowds. A failing property prints its seed;
 `HUNT_SEED` repeats it and `HUNT_COUNT` runs more cases. `test/surface/recorded_cli.json` and

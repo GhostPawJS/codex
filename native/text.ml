@@ -83,6 +83,19 @@ let normalize text =
 (** The words of the normalized text. *)
 let tokens text = match normalize text with "" -> [] | normal -> String.split_on_char ' ' normal
 
+(** Whether one of the {!tokens} within these lengths, at least 1, satisfies [test]. *)
+let has_token text ~shortest ~longest test =
+  let normal = normalize text in
+  let size = String.length normal in
+  let rec word start at =
+    if at < size && String.unsafe_get normal at <> ' ' then word start (at + 1)
+    else
+      let length = at - start in
+      (length >= shortest && length <= longest && test (String.sub normal start length))
+      || (at < size && word (at + 1) (at + 1))
+  in
+  word 0 0
+
 (** Calls [visit] with every maximal run outside white space. *)
 let words text =
   let size = String.length text in

@@ -1,6 +1,6 @@
 (** What the suites share: a database in memory and generators for beliefs that resemble each other. *)
 
-open Codex
+open Codex_engine
 module Gen = Hunt.Prop.Gen
 module Print = Hunt.Prop.Print
 

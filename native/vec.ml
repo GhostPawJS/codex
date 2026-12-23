@@ -6,21 +6,18 @@ type t = string
 external unit_of : float array -> t = "codex_vec_unit"
 
 (** Cosine similarity; zero for empty, mismatched or zero vectors. *)
-external similarity : t -> t -> (float[@unboxed]) = "codex_vec_similarity_byte" "codex_vec_similarity"
+external similarity : t -> t -> (float[@unboxed]) = "codex_no_bytecode" "codex_vec_similarity"
 [@@noalloc]
 
 let length vector = String.length vector / 4
 let get vector index = Int32.float_of_bits (String.get_int32_le vector (4 * index))
 
-(** Occupied positions and their values. *)
-let nonzero vector =
-  let occupied = ref [] in
-  for index = (String.length vector / 4) - 1 downto 0 do
-    let value = get vector index in
-    if value <> 0. then occupied := (index, value) :: !occupied
-  done;
-  let occupied = Array.of_list !occupied in
-  (Array.map fst occupied, Array.map snd occupied)
+(** Calls [visit] with every occupied position and its value, in order. *)
+let iter_nonzero vector visit =
+  for index = 0 to length vector - 1 do
+    let bits = String.get_int32_le vector (4 * index) in
+    if not (Int32.equal bits 0l) then visit index (Int32.float_of_bits bits)
+  done
 
 let norm2 vector =
   let sum = ref 0. in

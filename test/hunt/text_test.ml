@@ -1,6 +1,6 @@
 (* Text, numbers, JSON and dates: what every other module takes for granted. *)
 
-open Codex
+open Codex_engine
 open Hunt.Prop
 
 (* {1 Words} *)

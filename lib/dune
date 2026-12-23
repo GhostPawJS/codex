@@ -1,0 +1,9 @@
+; The public OCaml library. What it is made of is ghostpaw-codex.engine, without any promise.
+
+(library
+ (name codex)
+ (modes native)
+ (public_name ghostpaw-codex)
+ (ocamlopt_flags
+  (:standard -O3))
+ (libraries ghostpaw-codex.engine))

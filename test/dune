@@ -1,7 +1,14 @@
 (executable
  (name probe)
  (modules probe)
- (libraries ghostpaw-codex))
+ (libraries ghostpaw-codex.engine))
+
+(executable
+ (name speed)
+ (modules speed)
+ (ocamlopt_flags
+  (:standard -O3))
+ (libraries ghostpaw-codex.engine unix))
 
 ; Freezes the wall clock of the native binary under test.
 

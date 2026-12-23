@@ -10,6 +10,25 @@ let reload db id ~now ~action =
   | Some belief -> belief
   | None -> Fault.other (action ^ " belief could not be reloaded.")
 
+(* True for every value but NULL. Unlike IS NOT NULL, a range makes SQLite use the index on this
+   column, where it finds a few superseded beliefs without reading the others. *)
+let is_rarely_superseded = "superseded_by >= -9223372036854775808"
+let c_few = Db.col 0 "few"
+
+(** Whether under a quarter of the beliefs is superseded, which an index tells. *)
+let has_few_superseded db =
+  Option.value ~default:false
+    (Db.one db
+       "SELECT 4 * (SELECT COUNT(*) FROM beliefs WHERE superseded_by IS NOT NULL) < (SELECT \
+        COUNT(*) FROM beliefs) AS few"
+       []
+       (fun row -> Db.int row c_few = 1))
+
+(** The condition for superseded beliefs that is quicker here: many are found faster by reading
+    everything in order. *)
+let is_superseded db =
+  if has_few_superseded db then is_rarely_superseded else "superseded_by IS NOT NULL"
+
 let c_successor = Db.col 0 "superseded_by"
 
 (** Follows supersession to the active end; [None] on missing rows and cycles. *)

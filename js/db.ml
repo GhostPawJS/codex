@@ -19,6 +19,9 @@ external last_rowid : outcome -> int = "lastInsertRowid" [@@mel.get]
 external changes : outcome -> int = "changes" [@@mel.get]
 external to_number : int -> int = "Number"
 
+(** Whether no transaction is open; an object that cannot tell might have one. *)
+let is_idle : t -> bool = [%mel.raw "db => db.isTransaction === false"]
+
 let check db sql = ignore (prepare db sql)
 
 (* {1 Parameters and columns} *)

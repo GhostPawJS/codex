@@ -188,8 +188,6 @@ let inspect_next ?claim id =
 let review_next view message =
   hint "review_view" message ~tool:"review_codex" (Json.record [ ("view", Json.text view) ])
 
-let retry_next message suggested = hint "retry_with" message suggested
-
 let search_next query message =
   use_tool "search_codex" message (Json.record [ ("query", Json.text query) ])
 

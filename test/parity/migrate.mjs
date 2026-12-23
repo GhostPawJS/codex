@@ -90,7 +90,7 @@ for (const [shape, statements] of Object.entries(shapes)) {
 						LD_PRELOAD: process.env.FROZEN_CLOCK ?? '',
 					},
 				});
-				// One more index than up to 0.8.0 makes for another schema version.
+				// Two more indexes than up to 0.8.0 make for another schema version.
 				const said = `${stdout}${stderr}`
 					.replaceAll(path, '<db>')
 					.replace(/(upgraded \(\d+ -> )\d+/, '$1<version>')

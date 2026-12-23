@@ -210,9 +210,6 @@ double codex_log(double x) {
   }
 }
 
-value codex_exp_byte(value x) { return caml_copy_double(codex_exp(Double_val(x))); }
-value codex_log_byte(value x) { return caml_copy_double(codex_log(Double_val(x))); }
-
 static int is_power_of_two(double x) {
   uint64_t bits;
   memcpy(&bits, &x, 8);
@@ -266,4 +263,3 @@ value codex_print(double x) {
   return caml_copy_string(text);
 }
 
-value codex_print_byte(value x) { return codex_print(Double_val(x)); }

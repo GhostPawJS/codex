@@ -1,0 +1,178 @@
+(* Every function of the public library, on what it promises. *)
+
+let check = Hunt.Unit.check
+let now = 1_750_000_000_000.
+let day = 86_400_000.
+
+let with_db run = Codex.with_open ":memory:" run
+let fact db claim = (Codex.remember db ~now ~source:Explicit ~category:Fact claim).belief
+let claims = List.map (fun (belief : Codex.belief) -> belief.claim)
+
+let fails expected run =
+  match run () with
+  | _ -> check "it was refused" false
+  | exception error -> check (Printexc.to_string error) (expected error)
+
+let%test_unit "a belief is remembered, found, corrected and explained" =
+  with_db (fun db ->
+      let first =
+        Codex.remember db ~now ~topic:"drinks" ~provenance:"chat" ~source:Explicit
+          ~category:Preference "Karo: prefers green tea"
+      in
+      check "new" ((not first.duplicate) && first.proximity = []);
+      check "certainty of the source" (first.belief.certainty = 0.9);
+      let again =
+        Codex.remember db ~now ~source:Explicit ~category:Preference "karo prefers GREEN tea"
+      in
+      check "a duplicate" (again.duplicate && again.belief.id = first.belief.id);
+      let other =
+        Codex.remember db ~now ~allow_duplicate:true ~certainty:0.4 ~source:Inferred
+          ~category:Preference "Karo: prefers green tea"
+      in
+      check "a wanted duplicate"
+        ((not other.duplicate) && List.map (fun (n : Codex.near) -> n.belief.id) other.proximity = [ 1 ]);
+      check "skipped"
+        ((Codex.remember db ~now ~proximity:false ~source:Explicit ~category:Fact
+            "Karo: prefers green teas")
+           .proximity = []);
+      let confirmed = Codex.confirm db ~now:(now +. day) ~provenance:"mail" first.belief.id in
+      check "confirmed" (confirmed.evidence = 2 && confirmed.certainty > 0.9);
+      check "origins" (confirmed.origins = [ "chat"; "mail" ]);
+      let corrected = Codex.correct db ~now ~certainty:0.8 first.belief.id "Karo: prefers coffee" in
+      check "successor"
+        (corrected.superseded_id = first.belief.id && corrected.belief.topic = Some "drinks");
+      check "lineage"
+        (claims (Codex.lineage db ~now corrected.belief.id)
+        = [ "Karo: prefers green tea"; "Karo: prefers coffee" ]);
+      match Codex.recall db ~now ~limit:1 ~category:Preference ~topic:"drinks" "what does karo prefer" with
+      | [ hit ] -> check hit.belief.claim (hit.belief.id = corrected.belief.id)
+      | hits -> check (string_of_int (List.length hits)) false)
+
+let%test_unit "beliefs are merged, deferred, forgotten and deleted" =
+  with_db (fun db ->
+      let a = fact db "Solar panels face south" and b = fact db "The panels point southwards" in
+      let merged = Codex.merge db ~now ~claim:"Panels face south" [ a.id; b.id ] in
+      check "merged" (merged.evidence = 2 && Codex.find db ~now a.id <> None);
+      let gone = fact db "Rain is likely" in
+      let forgotten = Codex.forget db ~now gone.id in
+      check "forgotten" (forgotten.superseded_by = Some gone.id);
+      let kept = fact db "Sun is likely" in
+      check "forgotten for another"
+        ((Codex.forget db ~now ~successor:merged.id kept.id).superseded_by = Some merged.id);
+      check "listed" (claims (Codex.list db ~now ()) = [ "Panels face south" ]);
+      let later = now +. (400. *. day) in
+      check "stale" (List.length (Codex.flags db ~now:later ()) = 1);
+      check "until" ((Codex.defer db ~now ~until:(later +. day) merged.id).deferred_until <> None);
+      check "deferred" (Codex.flags db ~now:later () = []);
+      check "all of it" (List.length (Codex.delete db merged.id) = 4);
+      check "nothing left" (Codex.find db merged.id = None && Codex.lineage db merged.id = []))
+
+let%test_unit "similar beliefs are paired until they are dismissed" =
+  with_db (fun db ->
+      let a = fact db "Backups run every night at two" in
+      let b = fact db "Backups run every night at three" in
+      let near () = List.map (fun (n : Codex.near) -> n.belief.id) (Codex.proximity db ~now a.id) in
+      check "near" (near () = [ b.id ]);
+      check "near enough" (Codex.proximity db ~now ~threshold:0.999 a.id = []);
+      check "paired"
+        (List.map (fun (p : Codex.pair) -> (p.a, p.b)) (Codex.duplicates db ~now ()) = [ (a.id, b.id) ]);
+      let dismissal = Codex.dismiss db ~now b.id a.id in
+      check "ordered" (dismissal.belief_a = a.id && dismissal.count = 1);
+      check "hidden" (near () = [] && Codex.duplicates db ~now ~cross_entity:true () = []))
+
+let%test_unit "an import is all or nothing" =
+  with_db (fun db ->
+      let item claim : Codex.item =
+        {
+          claim;
+          source = Observed;
+          category = Fact;
+          certainty = None;
+          provenance = None;
+          topic = None;
+          allow_duplicate = false;
+        }
+      in
+      let refused = Codex.import db ~now [ item "One thing"; item " " ] in
+      check "refused" ((not refused.committed) && List.length refused.items = 2);
+      check "tried" (not (Codex.import db ~now ~dry_run:true [ item "One thing" ]).committed);
+      check "still empty" (Codex.list db () = []);
+      check "imported" (Codex.import db ~now [ item "One thing"; item "Another" ]).committed;
+      check "both" (List.length (Codex.list db ()) = 2))
+
+let%test_unit "the portfolio is summed up" =
+  with_db (fun db ->
+      let first = fact db "Karo: likes tea" in
+      ignore (fact db "Mira: likes coffee");
+      ignore (Codex.correct db ~now first.id "Karo: likes mate");
+      let status = Codex.status db ~now ~by_prefix:true () in
+      check "counts" (status.active = 2 && status.total = 3);
+      check "prefixes" (status.prefixes = Some [ ("Karo", 1); ("Mira", 1) ]);
+      check "trends" ((Codex.trends db).revised_high_certainty = 1);
+      check "log"
+        (List.map (fun (e : Codex.entry) -> e.kind) (Codex.log db ~limit:9 ())
+        = [ "remembered"; "remembered"; "revised" ]))
+
+let%test_unit "aliases widen a search" =
+  with_db (fun db ->
+      ignore (fact db "The warrior wears plate");
+      check "unknown" (Codex.recall db "class" = []);
+      Codex.add_alias db ~now "class" "warrior";
+      check "listed" (List.map (fun (a : Codex.alias) -> a.alias) (Codex.aliases db) = [ "warrior" ]);
+      check "found" (List.length (Codex.recall db "class") = 1);
+      check "as an expression" (List.length (Codex.recall db ~raw:true "warr* AND plate") = 1);
+      check "removed once" (Codex.remove_alias db "class" "warrior");
+      check "not twice" (not (Codex.remove_alias db "class" "warrior")))
+
+let%test_unit "tools answer in JSON" =
+  with_db (fun db ->
+      check "eight" (List.length Codex.tools = 8);
+      let call name input = Codex.call_tool db ~name input in
+      check "remembered"
+        (Result.is_ok
+           (call "remember_belief" {|{"claim":"Tea is hot","source":"explicit","category":"fact"}|}));
+      check "searched" (Result.is_ok (call "search_codex" {|{"query":"tea"}|}));
+      check "explained" (Result.is_error (call "search_codex" "{}"));
+      fails (function Codex.Refused _ -> true | _ -> false) (fun () -> call "brew_tea" "{}");
+      fails (function Codex.Refused _ -> true | _ -> false) (fun () -> call "search_codex" "{"))
+
+let%test_unit "what cannot be done raises what the interface says" =
+  with_db (fun db ->
+      let is code = function Codex.Error (other, _) -> other = code | _ -> false in
+      fails (is Validation) (fun () -> ignore (fact db "  "));
+      fails (is Not_found) (fun () -> ignore (Codex.confirm db 7));
+      fails (function Codex.Refused _ -> true | _ -> false) (fun () -> ignore (Codex.open_ "/dev/null/x.db"));
+      let path = Filename.temp_file "codex-library" ".db" in
+      Out_channel.with_open_bin path (fun file -> output_string file (String.make 9000 'x'));
+      Fun.protect
+        ~finally:(fun () -> Sys.remove path)
+        (fun () ->
+          fails (function Codex.Storage (26, _) -> true | _ -> false) (fun () -> ignore (Codex.open_ path))))
+
+let%test_unit "a file is created, read without a trace, and written atomically" =
+  let folder = Filename.temp_dir "codex-library" "" in
+  let path = Filename.concat folder "deep/beliefs.db" in
+  let refused = function Codex.Refused _ -> true | _ -> false in
+  fails refused (fun () -> Codex.with_snapshot path (fun _ -> ()));
+  let kept =
+    Codex.with_open path (fun db ->
+        let kept = fact db "This stays" in
+        (try
+           Codex.transaction db (fun () ->
+               ignore (fact db "This goes");
+               Codex.transaction db (fun () -> ignore (Codex.forget db kept.id));
+               failwith "stop")
+         with Failure _ -> ());
+        kept)
+  in
+  check "private" ((Unix.stat path).st_perm = 0o600);
+  let listed = Codex.with_snapshot path (fun db -> Codex.list db ()) in
+  check "one is left" (List.map (fun (b : Codex.belief) -> b.id) listed = [ kept.id ]);
+  check "no other files" (Sys.readdir (Filename.dirname path) = [| "beliefs.db" |]);
+  let db = Codex.open_ path in
+  Codex.close db;
+  fails refused (fun () -> ignore (Codex.list db ()));
+  fails refused (fun () -> Codex.close db);
+  Sys.remove path;
+  Sys.rmdir (Filename.dirname path);
+  Sys.rmdir folder

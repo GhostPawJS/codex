@@ -21,6 +21,7 @@ const [
 	kinds,
 	mcp,
 	nearby,
+	neighbours,
 	opening,
 	given,
 	recall,
@@ -47,6 +48,7 @@ const [
 		'kinds',
 		'mcp_api',
 		'nearby',
+		'neighbours',
 		'opening',
 		'given',
 		'recall',
@@ -199,10 +201,36 @@ export const computeReviewPriority = (freshness: number, flags: string[]): numbe
 export const installSchema = (connection: CodexDb): void => schema.ensure(connection);
 export const withTransaction = <T>(connection: CodexDb, run: () => T): T =>
 	db.transaction(connection, run);
-/** The cached embedding snapshot recall and duplicate checks search. */
-export const currentVectors = (
-	connection: CodexDb,
-): { ids: number[]; vectors: Float32Array[]; norms: number[] } => nearby.current(connection);
+interface Postings {
+	slots: Int32Array;
+	weights: Float32Array;
+	count: number;
+}
+interface Vectors {
+	ids: number[];
+	vectors: Float32Array[];
+	norms: number[];
+}
+const views = new WeakMap<object, Vectors>();
+/** The embeddings kept in memory for searches, put together again from where each is filed. */
+export const currentVectors = (connection: CodexDb): Vectors => {
+	const idle = db.is_idle(connection);
+	const snapshot = (idle && nearby.known(connection)) || nearby.load(connection, idle);
+	const view = views.get(snapshot) ?? { ids: [], vectors: [], norms: [] };
+	views.set(snapshot, view);
+	const { ids, norms, dimensions } = snapshot.neighbours;
+	const vectors: Float32Array[] = ids.map(() => new Float32Array(dimensions.length));
+	dimensions.forEach(({ slots, weights, count }: Postings, dimension: number) => {
+		for (let at = 0; at < count; at++)
+			(vectors[slots[at] as number] as Float32Array)[dimension] = weights[at] as number;
+	});
+	const isKept = (_: unknown, slot: number) => norms[slot] !== neighbours.gone;
+	return Object.assign(view, {
+		ids: ids.filter(isKept),
+		vectors: vectors.filter(isKept),
+		norms: norms.filter(isKept),
+	});
+};
 export const canonicalizeBeliefPair = (a: number, b: number): [number, number] =>
 	dismissal.ordered(a, b);
 export const recordDismissal = (connection: CodexDb, a: number, b: number, now: number) => {

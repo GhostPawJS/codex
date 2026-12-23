@@ -26,6 +26,13 @@ let unit_of buckets =
     done);
   vector
 
+(** Calls [visit] with every occupied position and its value, in order. *)
+let iter_nonzero vector visit =
+  for index = 0 to length vector - 1 do
+    let value = get vector index in
+    if value <> 0. then visit index value
+  done
+
 (** Occupied positions and their values. *)
 let nonzero vector =
   let positions = ref [] in

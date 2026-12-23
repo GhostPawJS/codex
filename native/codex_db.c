@@ -70,6 +70,8 @@ value codex_db_finalize(value stmt) {
 }
 
 value codex_db_rowid(value db) { return Val_long(sqlite3_last_insert_rowid(DB(db))); }
+/* Whether no transaction is open. */
+value codex_db_idle(value db) { return Val_bool(sqlite3_get_autocommit(DB(db))); }
 value codex_db_changes(value db) { return Val_long(sqlite3_changes(DB(db))); }
 
 /* Statements */
@@ -137,10 +139,6 @@ value codex_col_int(value stmt, value col) {
 
 double codex_col_real(value stmt, intnat col) { return sqlite3_column_double(STMT(stmt), (int)col); }
 
-value codex_col_real_byte(value stmt, value col) {
-  return caml_copy_double(codex_col_real(stmt, Long_val(col)));
-}
-
 value codex_col_null(value stmt, value col) {
   return Val_bool(sqlite3_column_type(STMT(stmt), Int_val(col)) == SQLITE_NULL);
 }
@@ -205,10 +203,6 @@ double codex_vec_similarity(value a, value b) {
   return cosine(String_val(a), caml_string_length(a), String_val(b), caml_string_length(b));
 }
 
-value codex_vec_similarity_byte(value a, value b) {
-  return caml_copy_double(codex_vec_similarity(a, b));
-}
-
 /* Single-precision estimate of dot and |b|^2; the lanes vectorize without relaxed math. */
 static inline void estimate(const float *a, const char *bytes, float *dot, float *norm) {
   float b[DIMENSION], dots[LANES] = {0}, norms[LANES] = {0};
@@ -226,12 +220,9 @@ static inline void estimate(const float *a, const char *bytes, float *dot, float
 }
 
 /* Advances to the next near match (1) or duplicate (2). Columns: id, normalized, embedding. */
-value codex_scan(value stmt, value normalized, value vector, value duplicate, value near,
-                 value threshold, value similarity) {
+value codex_scan(value stmt, value vector, value threshold, value similarity) {
   sqlite3_stmt *s = STMT(stmt);
-  const int same = Bool_val(duplicate), close = Bool_val(near);
   const double limit = Double_val(threshold);
-  const mlsize_t text_size = caml_string_length(normalized);
   const mlsize_t size = caml_string_length(vector);
   const int regular = size == 4 * DIMENSION && limit > 0.1;
   float origin[DIMENSION], origin_norm = 0;
@@ -243,15 +234,8 @@ value codex_scan(value stmt, value normalized, value vector, value duplicate, va
   /* Estimates err by far less than this margin, so only clear misses skip the exact pass. */
   const float cutoff = (float)(0.98 * limit * limit) * origin_norm;
   while ((rc = sqlite3_step(s)) == SQLITE_ROW) {
-    if (same) {
-      const unsigned char *text = sqlite3_column_text(s, 1);
-      if (text != NULL && (mlsize_t)sqlite3_column_bytes(s, 1) == text_size &&
-          memcmp(text, String_val(normalized), text_size) == 0)
-        return Val_int(2);
-    }
-    if (!close) continue;
-    const char *blob = sqlite3_column_blob(s, 2);
-    mlsize_t bytes = sqlite3_column_bytes(s, 2);
+    const char *blob = sqlite3_column_blob(s, 1);
+    mlsize_t bytes = sqlite3_column_bytes(s, 1);
     if (regular && blob != NULL && bytes == size) {
       float dot, norm;
       estimate(origin, blob, &dot, &norm);
@@ -260,16 +244,11 @@ value codex_scan(value stmt, value normalized, value vector, value duplicate, va
     double exact = blob == NULL ? 0 : cosine(String_val(vector), size, blob, bytes);
     if (!(exact < limit)) {
       Store_double_flat_field(similarity, 0, exact);
-      return Val_int(1);
+      return Val_true;
     }
   }
   if (rc != SQLITE_DONE) fail(sqlite3_db_handle(s));
-  return Val_int(0);
-}
-
-value codex_scan_byte(value *argv, int argc) {
-  (void)argc;
-  return codex_scan(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5], argv[6]);
+  return Val_false;
 }
 
 /* Similar pairs: blocks of unit vectors, stored by dimension */
@@ -347,7 +326,3 @@ value codex_pairs_scan(value block, value size, value vector, double floor, valu
                              caml_string_length(vector) / 4, floor, (int32_t *)Bytes_val(found)));
 }
 
-value codex_pairs_scan_byte(value *argv, int argc) {
-  (void)argc;
-  return codex_pairs_scan(argv[0], argv[1], argv[2], Double_val(argv[3]), argv[4]);
-}

@@ -2,7 +2,7 @@
 
 (library
  (name codex_hunt)
- (libraries ghostpaw-codex hunt)
+ (libraries ghostpaw-codex.engine hunt unix)
  (inline_tests
   (deps
    ../../bin/main.exe

@@ -1,0 +1,8 @@
+; The public OCaml library, used as another project would: nothing but its interface.
+
+(library
+ (name codex_library_test)
+ (libraries ghostpaw-codex hunt unix)
+ (inline_tests)
+ (preprocess
+  (pps hunt.ppx)))

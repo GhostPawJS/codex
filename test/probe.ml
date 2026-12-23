@@ -1,6 +1,6 @@
 (* Evaluates platform primitives for the differential tests: one request per line, [op hex...],
    one hex answer per line. *)
-open Codex
+open Codex_engine
 
 let of_hex hex =
   String.init (String.length hex / 2) (fun i -> Char.chr (int_of_string ("0x" ^ String.sub hex (2 * i) 2)))

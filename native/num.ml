@@ -1,8 +1,8 @@
 (** Numbers with the exact semantics of JavaScript, so both builds print and rank alike. *)
 
-external exp : (float[@unboxed]) -> (float[@unboxed]) = "codex_exp_byte" "codex_exp" [@@noalloc]
-external log : (float[@unboxed]) -> (float[@unboxed]) = "codex_log_byte" "codex_log" [@@noalloc]
-external print : (float[@unboxed]) -> string = "codex_print_byte" "codex_print"
+external exp : (float[@unboxed]) -> (float[@unboxed]) = "codex_no_bytecode" "codex_exp" [@@noalloc]
+external log : (float[@unboxed]) -> (float[@unboxed]) = "codex_no_bytecode" "codex_log" [@@noalloc]
+external print : (float[@unboxed]) -> string = "codex_no_bytecode" "codex_print"
 
 let nan = Float.nan
 let min (a : float) (b : float) = if a <> a || a < b then a else b

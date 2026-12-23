@@ -49,6 +49,20 @@ let breaks : pattern = [%mel.raw "/\\r?\\n/"]
 let normalize text = trim (replace (lowercase text) foreign " ")
 
 let tokens text = match normalize text with "" -> [] | normal -> Array.to_list (split_text normal " ")
+
+external split_all : string -> pattern -> string array = "split" [@@mel.send]
+
+(** Whether one of the {!tokens} within these lengths, at least 1, satisfies [test]. *)
+let has_token text ~shortest ~longest test =
+  let parts = split_all (lowercase text) foreign in
+  let rec search index =
+    index < Array.length parts
+    &&
+    let part = Array.unsafe_get parts index in
+    (length part >= shortest && length part <= longest && test part) || search (index + 1)
+  in
+  search 0
+
 let words text = match trim text with "" -> [] | inner -> Array.to_list (split inner spaces)
 let replace_spaces text = replace text spaces " "
 let collapse_spaces text = trim (replace_spaces text)

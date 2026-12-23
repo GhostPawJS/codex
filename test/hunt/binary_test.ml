@@ -7,7 +7,7 @@ let codex ?(db = "codex.db") arguments = (cli :: arguments) @ [ "--db"; db ]
 let add ?db claim = codex ?db [ "belief"; "add"; claim; "--source"; "explicit"; "--category"; "fact"; "-q" ]
 
 let beliefs sb =
-  let open Codex in
+  let open Codex_engine in
   let db = Db.open_read (Filename.concat (dir sb) "codex.db") in
   let ids = Db.all db "SELECT id FROM beliefs ORDER BY id" [] (fun row -> Db.int row 0) in
   Db.exec db "PRAGMA query_only=ON";

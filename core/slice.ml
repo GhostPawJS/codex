@@ -9,3 +9,13 @@ let whole limit =
   if limit <> limit then 0 else int_of_float (Num.max (-.bound) (Num.min bound limit))
 
 let first limit list = if limit >= 0 then take limit list else take (List.length list + limit) list
+
+(** What a stable sort followed by {!first} gives, without sorting everything for the sake of a few. *)
+let best limit compare list =
+  let rec insert room item = function
+    | _ when room = 0 -> []
+    | kept :: rest when compare kept item <= 0 -> kept :: insert (room - 1) item rest
+    | rest -> item :: take (room - 1) rest
+  in
+  if limit < 0 || limit > 32 then first limit (List.stable_sort compare list)
+  else List.fold_left (fun kept item -> insert limit item kept) [] list

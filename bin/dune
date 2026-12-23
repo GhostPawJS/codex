@@ -5,7 +5,7 @@
   (:standard -O3))
  (link_flags
   (:include link_flags.sexp))
- (libraries ghostpaw-codex))
+ (libraries ghostpaw-codex.engine))
 
 ; Linux releases link statically (build them on musl).
 

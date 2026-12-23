@@ -1,7 +1,7 @@
 (* Work must grow with the data at most as fast as the task does. *)
 
 open Hunt.Unit
-open Codex
+open Codex_engine
 
 let median work = median_ms ~runs:5 work
 

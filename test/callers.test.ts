@@ -471,9 +471,9 @@ test('a query_only connection remembers beliefs, and notices every change and re
 			}
 			return statement;
 		};
-		assert.deepEqual(near(), [2]);
-		assert.deepEqual(near(), [2]);
-		assert.equal(loads, 1);
+		// The first search passes over the beliefs, the second keeps them, the others read nothing.
+		for (let search = 0; search < 4; search++) assert.deepEqual(near(), [2]);
+		assert.equal(loads, 2);
 		write.remember(writer, { claim: 'alpha tea fact once more', ...fact });
 		assert.deepEqual(near().sort(), [2, 3]);
 		db.close();

@@ -13,8 +13,7 @@ let closest db id matches ~limit ~now =
       let hidden = Tbl.create () in
       List.iter (fun other -> Tbl.set hidden other ()) (Dismissal.hidden_from db id ~now);
       List.filter (fun (other, _) -> not (Tbl.mem hidden other)) matches
-      |> List.stable_sort (fun (_, a) (_, b) -> Recall.descending a b)
-      |> Slice.first limit
+      |> Slice.best limit (fun (_, a) (_, b) -> Recall.descending a b)
       (* Another process may have erased one since. *)
       |> List.filter_map (fun (other, similarity) ->
              Option.map (fun belief -> { belief; similarity }) (Store.find db other ~now))

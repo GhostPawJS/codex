@@ -1,6 +1,6 @@
 (* An OCaml program may use the library from several domains, each with its own connection. *)
 
-open Codex
+open Codex_engine
 
 let together count work =
   List.init count (fun index -> Domain.spawn (fun () -> work index)) |> List.map Domain.join

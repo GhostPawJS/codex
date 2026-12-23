@@ -1,6 +1,6 @@
 (* The tools, the MCP server and the command line, given anything at all. *)
 
-open Codex
+open Codex_engine
 module Gen = Hunt.Prop.Gen
 module Print = Hunt.Prop.Print
 

@@ -75,13 +75,13 @@ let dismissals =
 let c_0 = Db.col 0 "a"
 let c_1 = Db.col 1 "b"
 let c_2 = Db.col 2 "c"
-let object_count = 15
+let object_count = 16
 
 let is_installed db =
   Option.value ~default:false
     (Db.one db
        "SELECT (SELECT count(*) FROM sqlite_master WHERE name IN \
-        ('query_aliases','beliefs','beliefs_fts','dismissals','beliefs_ai','beliefs_ad','beliefs_au','beliefs_origin_insert','beliefs_origin_update','beliefs_topic_idx','beliefs_active_idx','beliefs_verified_idx','beliefs_category_idx','beliefs_source_idx','beliefs_foreign_idx')) \
+        ('query_aliases','beliefs','beliefs_fts','dismissals','beliefs_ai','beliefs_ad','beliefs_au','beliefs_origin_insert','beliefs_origin_update','beliefs_topic_idx','beliefs_active_idx','beliefs_verified_idx','beliefs_category_idx','beliefs_source_idx','beliefs_foreign_idx','beliefs_review_idx')) \
         + (SELECT count(*) FROM pragma_table_info('beliefs') WHERE name IN \
         ('superseded_reason','topic','provenance_sources')) AS a, (SELECT sql = ? FROM \
         sqlite_master WHERE name = 'beliefs_au') AS b"
@@ -168,6 +168,10 @@ let migrate db =
      EXISTS beliefs_verified_idx ON beliefs (verified_at DESC);CREATE INDEX IF NOT EXISTS \
      beliefs_category_idx ON beliefs (category);CREATE INDEX IF NOT EXISTS beliefs_source_idx ON \
      beliefs (source)";
+  (* All that reviews need of every belief, a thirtieth of the table, in the order they read it. *)
+  Db.exec db
+    "CREATE INDEX IF NOT EXISTS beliefs_review_idx ON beliefs (superseded_by, id, certainty, \
+     evidence, source, category, created_at, verified_at, superseded_reason, deferred_until)";
   Db.exec db
     ("CREATE INDEX IF NOT EXISTS beliefs_foreign_idx ON beliefs (superseded_by) WHERE "
     ^ Belief.has_foreign_entity);

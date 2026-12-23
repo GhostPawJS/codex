@@ -1,6 +1,6 @@
 (* The native connection, used in ways that would crash C code. *)
 
-open Codex
+open Codex_engine
 
 let refused run = match run () with _ -> "" | exception error -> Fault.message error
 
@@ -72,11 +72,16 @@ let%test_unit "a damaged search index is an error, not an empty result" =
 let plan db sql =
   Db.all db ("EXPLAIN QUERY PLAN " ^ sql) [] (fun row -> Db.text row 3) |> String.concat "; "
 
-let%test_unit "what is rare is found through an index" =
+let%test_unit "queries use the indexes made for them" =
   Sample.with_db (fun db ->
       let uses index sql =
         let plan = plan db sql in
         Hunt.Unit.check plan (Text.contains plan index)
       in
       uses "beliefs_foreign_idx" Recall.sql_foreign_entities;
-      uses "beliefs_active_idx" ("SELECT id, superseded_by, certainty FROM beliefs WHERE " ^ Review.is_rarely_superseded))
+      let superseded = " FROM beliefs WHERE " ^ Store.is_rarely_superseded in
+      uses "USING COVERING INDEX beliefs" ("SELECT id" ^ superseded);
+      uses "USING COVERING INDEX beliefs_review_idx" ("SELECT id, certainty, superseded_reason" ^ superseded);
+      uses "USING COVERING INDEX beliefs_review_idx" Review.sql_status;
+      uses "USING COVERING INDEX beliefs_review_idx" Review.sql_growing;
+      uses "SCAN beliefs USING COVERING INDEX beliefs_review_idx" Review.sql_log)

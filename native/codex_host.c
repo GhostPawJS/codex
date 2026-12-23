@@ -26,8 +26,6 @@ double codex_now(value unit) {
   return (double)now.tv_sec * 1000 + now.tv_usec / 1000;
 }
 
-value codex_now_byte(value unit) { return caml_copy_double(codex_now(unit)); }
-
 static int local(double seconds, struct tm *out) {
   time_t at = (time_t)seconds;
   static int ready = 0;
@@ -43,16 +41,10 @@ double codex_zone_offset(double seconds) {
   return local(seconds, &at) ? (double)at.tm_gmtoff : 0;
 }
 
-value codex_zone_byte(value seconds) {
-  return caml_copy_double(codex_zone_offset(Double_val(seconds)));
-}
-
 value codex_zone_name(double seconds) {
   struct tm at;
   return caml_copy_string(local(seconds, &at) && at.tm_zone ? at.tm_zone : "UTC");
 }
-
-value codex_zone_name_byte(value seconds) { return codex_zone_name(Double_val(seconds)); }
 
 value codex_isatty(value fd) { return Val_bool(isatty(Int_val(fd))); }
 

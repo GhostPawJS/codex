@@ -23,23 +23,6 @@ type flagged = { belief : Belief.t; reasons : flag list; priority : float; depth
 let c_from = Db.col 0 "id"
 let c_to = Db.col 1 "superseded_by"
 
-(* True for every value but NULL. Unlike IS NOT NULL, a range makes SQLite use the index on this
-   column, where it finds a few superseded beliefs without reading the others. *)
-let is_rarely_superseded = "superseded_by >= -9223372036854775808"
-let c_few = Db.col 0 "few"
-
-(** The condition for superseded beliefs that is quicker here: many are found faster by reading
-    everything in order. Both counts come from an index. *)
-let is_superseded db =
-  let few =
-    Db.one db
-      "SELECT 4 * (SELECT COUNT(*) FROM beliefs WHERE superseded_by IS NOT NULL) < (SELECT \
-       COUNT(*) FROM beliefs) AS few"
-      []
-      (fun row -> Db.int row c_few = 1)
-  in
-  if few = Some true then is_rarely_superseded else "superseded_by IS NOT NULL"
-
 (** Size of every supersession-connected component; ids outside of any have size 1. *)
 let component_sizes db ~corrections_only =
   let parent = Tbl.create () and size = Tbl.create () in
@@ -53,7 +36,7 @@ let component_sizes db ~corrections_only =
   in
   let size_of id = Option.value (Tbl.find size id) ~default:1 in
   Db.iter db
-    ("SELECT id, superseded_by FROM beliefs WHERE " ^ is_superseded db
+    ("SELECT id, superseded_by FROM beliefs WHERE " ^ Store.is_superseded db
     ^
     if corrections_only then " AND (superseded_reason = 'corrected' OR superseded_reason IS NULL)"
     else "")
@@ -130,6 +113,13 @@ let c_superseded = Db.col 5 "superseded_by"
 let c_reason = Db.col 6 "superseded_reason"
 let c_deferred = Db.col 7 "deferred_until"
 
+(* Which rows to show is answered by an index alone. *)
+let sql_log =
+  let newest = " ORDER BY MAX(created_at, verified_at) DESC, id DESC" in
+  "SELECT id, claim, evidence, created_at, verified_at, superseded_by, superseded_reason, \
+   deferred_until FROM beliefs WHERE id IN (SELECT id FROM beliefs"
+  ^ newest ^ " LIMIT ?)" ^ newest
+
 let log db ~limit =
   let merge_targets = Tbl.create () in
   Db.iter db
@@ -137,9 +127,7 @@ let log db ~limit =
      superseded_by HAVING COUNT(*) > 1"
     []
     (fun row -> Tbl.set merge_targets (Db.int row c_id) ());
-  Db.all db
-    "SELECT id, claim, evidence, created_at, verified_at, superseded_by, superseded_reason, \
-     deferred_until FROM beliefs ORDER BY MAX(created_at, verified_at) DESC, id DESC LIMIT ?"
+  Db.all db sql_log
     [ Db.of_real limit ]
     (fun row ->
       let id = Db.int row c_id in
@@ -214,6 +202,10 @@ let prefix_counts db =
   |> List.stable_sort (fun (_, m, a) (_, n, b) -> if m <> n then n - m else Text.compare_keys a b)
   |> List.map (fun (prefix, count, _) -> (prefix, count))
 
+let sql_status =
+  "SELECT certainty, evidence, source, category, verified_at, created_at FROM beliefs WHERE \
+   superseded_by IS NULL ORDER BY id"
+
 let status db ~by_prefix ~now =
   let total =
     Option.value ~default:0
@@ -223,10 +215,7 @@ let status db ~by_prefix ~now =
   let certainties = Array.make 5 0 and evidences = Array.make 4 0 in
   let active = ref 0 and unconfirmed = ref 0 in
   let sums = [| 0.; 0. |] in
-  Db.iter db
-    "SELECT certainty, evidence, source, category, verified_at, created_at FROM beliefs WHERE \
-     superseded_by IS NULL ORDER BY id"
-    []
+  Db.iter db sql_status []
     (fun row ->
       let certainty = Db.real row s_certainty and evidence = Db.int row s_evidence in
       incr active;
@@ -278,10 +267,14 @@ let t_certainty = Db.col 3 "certainty"
 let g_category = Db.col 0 "category"
 let g_count = Db.col 1 "total"
 
+let sql_growing =
+  "SELECT category, COUNT(*) AS total FROM beliefs WHERE superseded_by IS NULL GROUP BY category \
+   ORDER BY total DESC, MIN(id) ASC LIMIT 3"
+
 let trends db =
   let superseded =
     Db.all db
-      ("SELECT id, superseded_by, superseded_reason, certainty FROM beliefs WHERE " ^ is_superseded db
+      ("SELECT id, superseded_by, superseded_reason, certainty FROM beliefs WHERE " ^ Store.is_superseded db
      ^ " ORDER BY +id")
       []
       (fun row ->
@@ -320,11 +313,7 @@ let trends db =
   let high = List.length (List.filter (fun (_, _, _, c) -> c >= 0.8) corrections) in
   {
     growing =
-      Db.all db
-        "SELECT category, COUNT(*) AS total FROM beliefs WHERE superseded_by IS NULL GROUP BY \
-         category ORDER BY total DESC, MIN(id) ASC LIMIT 3"
-        []
-        (fun row -> (Db.text row g_category, Db.int row g_count));
+      Db.all db sql_growing [] (fun row -> (Db.text row g_category, Db.int row g_count));
     alerts = (if high > 0 then [ "High-certainty beliefs have required revision." ] else []);
     revised_high_certainty = high;
     repeatedly_revised = List.length repeatedly;

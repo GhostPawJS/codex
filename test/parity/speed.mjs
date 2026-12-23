@@ -1,81 +1,146 @@
-// Times every hot path of two builds side by side, call by call in turns, so that both see the same
-// machine. CPU time leaves out what other programs take; the wall clock is shown beside it.
-//   node test/parity/speed.mjs <candidate dist> <reference dist> [beliefs] [rounds]
-import { mkdtempSync, rmSync } from 'node:fs';
+// Times every hot path of the native library, the npm build and a reference build side by side, call
+// by call in turns, so that all see the same machine. CPU time leaves out what other programs take.
+//   opam exec -- dune build ./test/speed.exe
+//   node test/parity/speed.mjs <candidate dist> <reference dist> [beliefs] [rounds] [name filter]
+import { spawn } from 'node:child_process';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { createServer, hotPaths, seedClaim } from '../../scripts/guard/config.mjs';
 
-const [candidate, reference, beliefs = '10000', rounds = '15'] = process.argv.slice(2);
+const [candidate, reference, beliefs = '10000', rounds = '15', filter = ''] = process.argv.slice(2);
 const folder = mkdtempSync(join(tmpdir(), 'codex-speed-'));
+const fact = { source: 'explicit', category: 'fact' };
+const load = (directory, file) => import(pathToFileURL(resolve(directory, file)));
 
-async function prepare(name, directory) {
-	const load = (file) => import(pathToFileURL(resolve(directory, file)));
-	const [api, mcp] = [await load('index.js'), await load('mcp.js')];
-	const path = join(folder, `${name}.db`);
+/** One database for all, written by the candidate. */
+async function seed(path) {
+	const api = await load(candidate, 'index.js');
 	const db = new DatabaseSync(path);
-	db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF');
 	api.initCodexTables(db);
 	let state = 42;
 	const random = () => {
 		state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
 		return state / 4294967296;
 	};
-	for (let i = 0; i < Number(beliefs); i++)
-		api.write.remember(db, seedClaim(i, random), { skipProximity: true });
-	const reader = new DatabaseSync(path);
-	reader.exec('PRAGMA query_only=ON');
-	return {
+	const claims = Array.from({ length: Number(beliefs) }, (_, index) => seedClaim(index, random));
+	api.write.importBeliefs(db, claims);
+	db.close();
+}
+
+async function node(directory, path) {
+	const [api, mcp] = [await load(directory, 'index.js'), await load(directory, 'mcp.js')];
+	const db = new DatabaseSync(path);
+	db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF');
+	const operations = {
 		...hotPaths(api, db, createServer(mcp, db)),
 		'recall, one word': () => api.read.recall(db, 'solar'),
 		'recall, no match': () => api.read.recall(db, 'zebra quantum'),
 		'recall, ten words': () =>
 			api.read.recall(db, 'who schedules database backups and release planning every 12 days'),
 		getBeliefDetail: () => api.read.getBeliefDetail(db, 77),
-		'proximity, query_only': () => api.read.listBeliefProximity(reader, 77),
 		listLog: () => api.read.listLog(db),
 		listFlags: () => api.read.listFlags(db),
 		getStatus: () => api.read.getStatus(db),
 		getTrends: () => api.read.getTrends(db),
+		duplicates: () =>
+			api.tools.reviewCodexToolHandler(db, { view: 'duplicates', crossEntity: true }),
 		confirmBelief: (i) => api.write.confirmBelief(db, 100 + i),
 		forgetBelief: (i) => api.write.forgetBelief(db, 500 + i),
 		correctBelief: (i) =>
 			api.write.correctBelief(db, 1000 + i, { claim: `Corrected claim ${i} about solar power` }),
+		'import of 500': (i) =>
+			api.write.importBeliefs(
+				db,
+				Array.from({ length: 500 }, (_, k) => ({
+					claim: `Batch ${i} holds item ${k} for Aya`,
+					...fact,
+				})),
+			),
 		initCodexTables: () => api.initCodexTables(db),
+	};
+	return {
+		names: Object.keys(operations),
+		async time(name, i) {
+			const [before, start] = [process.cpuUsage(), performance.now()];
+			await operations[name](i);
+			const used = process.cpuUsage(before);
+			return [(used.user + used.system) / 1000, performance.now() - start];
+		},
+		close: () => db.close(),
+	};
+}
+
+function native(path) {
+	const program = new URL('../../_build/default/test/speed.exe', import.meta.url).pathname;
+	const child = spawn(program, [path], { stdio: ['pipe', 'pipe', 'inherit'] });
+	const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+	return {
+		async time(name, i) {
+			child.stdin.write(`${name} ${i}\n`);
+			const { value, done } = await lines.next();
+			if (done) throw new Error(`native ${name} failed`);
+			return value.split(' ').map(Number);
+		},
+		close: () => child.stdin.end(),
 	};
 }
 
 const median = (samples) => samples.sort((a, b) => a - b)[samples.length >> 1];
-const round = (value) => Number(value.toFixed(2));
+const round = (value) => Number(value.toPrecision(3));
 try {
-	const sides = [await prepare('new', candidate), await prepare('old', reference)];
+	const paths = ['native', 'npm', 'reference'].map((name) => join(folder, `${name}.db`));
+	await seed(paths[0]);
+	for (const path of paths.slice(1)) copyFileSync(paths[0], path);
+	const sides = [
+		native(paths[0]),
+		await node(candidate, paths[1]),
+		await node(reference, paths[2]),
+	];
 	const rows = {};
-	for (const operation of Object.keys(sides[0])) {
-		const cpu = [[], []];
-		const wall = [[], []];
-		for (let i = 0; i < Number(rounds) + 3; i++)
-			for (const side of i % 2 ? [0, 1] : [1, 0]) {
-				const [before, start] = [process.cpuUsage(), performance.now()];
-				await sides[side][operation](i);
-				const used = process.cpuUsage(before);
-				// The first calls prepare statements and warm up.
-				if (i < 3) continue;
-				wall[side].push(performance.now() - start);
-				cpu[side].push((used.user + used.system) / 1000);
+	// Reviewing duplicates took 0.8.0 minutes at 10,000 beliefs.
+	const names = sides[1].names.filter(
+		(name) => name.includes(filter) && (name !== 'duplicates' || beliefs <= 2000),
+	);
+	for (const name of names) {
+		const samples = sides.map(() => ({ cpu: [], wall: [] }));
+		const start = performance.now();
+		// The first calls prepare statements and warm up. An operation that takes seconds in one of
+		// the builds is measured less often, and says so.
+		for (let i = 0; i < Number(rounds) + 3; i++) {
+			const isMeasured = samples.every(({ cpu }) => cpu.length > 0);
+			if (isMeasured && performance.now() - start > 4000) break;
+			for (let turn = 0; turn < sides.length; turn++) {
+				const side = (i + turn) % sides.length;
+				const [cpu, wall] = await sides[side].time(name, i);
+				if (i < 3 && performance.now() - start < 2000) continue;
+				samples[side].cpu.push(cpu);
+				samples[side].wall.push(wall);
 			}
-		const [now, then] = cpu.map(median);
-		rows[operation] = {
-			'new CPU ms': round(now),
-			'old CPU ms': round(then),
-			'times faster': Number((then / now).toFixed(1)),
-			'new wall ms': round(median(wall[0])),
-			'old wall ms': round(median(wall[1])),
+		}
+		const [a, b, c] = samples.map(({ cpu }) => median(cpu));
+		const saved = (time) => `${(100 * (1 - time / c)).toFixed(1)}%`;
+		rows[name] = {
+			'reference ms': round(c),
+			'npm ms': round(b),
+			'native ms': round(a),
+			'npm saves': saved(b),
+			'native saves': saved(a),
+			'npm ×': round(c / b),
+			'native ×': round(c / a),
+			'wall ref/npm/native': samples
+				.map(({ wall }) => round(median(wall)))
+				.reverse()
+				.join(' / '),
+			samples: samples[0].cpu.length,
 		};
 	}
 	console.table(rows);
+	for (const side of sides) side.close();
 } finally {
 	rmSync(folder, { recursive: true, force: true });
 }

@@ -5,13 +5,13 @@ let () =
      to die in the middle: the work may matter even when nobody listens. *)
   Sys.set_signal Sys.sigpipe Signal_ignore;
   Sys.set_signal Sys.sigxfsz Signal_ignore;
-  if Codex.Zone.is_missing () then
-    Codex.Host.err "TZ is ignored and times are in UTC: this system has no time zones (package tzdata).\n";
+  if Codex_engine.Zone.is_missing () then
+    Codex_engine.Host.err "TZ is ignored and times are in UTC: this system has no time zones (package tzdata).\n";
   let code =
-    match Codex.Cli.run (Codex.Host.argv ()) with
+    match Codex_engine.Cli.run (Codex_engine.Host.argv ()) with
     | Exit code -> code
     | Serve_mcp path ->
-        Codex.Stdio.serve path;
+        Codex_engine.Stdio.serve path;
         0
   in
-  exit (Codex.Host.finish code)
+  exit (Codex_engine.Host.finish code)

@@ -1,4 +1,161 @@
 {
+	"rare lines": [
+		{
+			"code": 0,
+			"out": "id:               1\nclaim:            Karo: drinks tea\ncertainty:        0.90\nevidence:         1\nsource:           explicit\ncategory:         fact\ndisplay strength: strong\nintegrity tier:   strong\ncreated:          2026-05-28 22:26 GMT+2\n",
+			"err": ""
+		},
+		{
+			"code": 0,
+			"out": "id:               2\nclaim:            Karo: drinks green tea\ncertainty:        0.90\nevidence:         1\nsource:           explicit\ncategory:         fact\ndisplay strength: strong\nintegrity tier:   strong\ncreated:          2026-05-28 23:26 GMT+2\nnearest:   #1 \"Karo: drinks tea\" (similarity 0.85; merge or confirm)\nnearby:\n1  Karo: drinks tea  [0.90 explicit strong]\n",
+			"err": "warning: 1 nearby belief detected — review for possible duplicates.\n"
+		},
+		{
+			"code": 0,
+			"out": "ghostpaw-codex <version> (<variant>)\n",
+			"err": ""
+		},
+		{
+			"code": 0,
+			"out": "{\"name\":\"ghostpaw-codex\",\"version\":\"<version>\",<variant>}\n",
+			"err": ""
+		},
+		{
+			"code": 0,
+			"out": "",
+			"err": ""
+		},
+		{
+			"code": 0,
+			"out": "1  Karo: drinks tea  [0.90 explicit strong]\n2  Karo: drinks green tea  [0.90 explicit strong]\n",
+			"err": ""
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "See ghostpaw-codex --help for commands.\nUnknown command: status\n"
+		},
+		{
+			"code": 0,
+			"out": "{\"ok\":true,\"outcome\":\"success\",\"summary\":\"Belief \\\"Karo: drinks tea\\\" — certainty 0.9, strong strength, 1 nearby.\",\"entities\":[{\"kind\":\"belief\",\"id\":1,\"title\":\"Karo: drinks tea\"}],\"data\":{\"detail\":{\"id\":1,\"claim\":\"Karo: drinks tea\",\"claimNormalized\":\"karo drinks tea\",\"certainty\":0.9,\"evidence\":1,\"source\":\"explicit\",\"category\":\"fact\",\"createdAt\":1780000000000,\"verifiedAt\":1780000000000,\"supersededBy\":null,\"provenance\":null,\"provenanceSources\":[],\"deferredUntil\":null,\"freshness\":0.9967645047915336,\"strength\":\"strong\",\"integrityTier\":\"strong\",\"isActive\":true,\"lastChangedAt\":1780000000000,\"activeSuccessorId\":null,\"lineageDepth\":1,\"proximity\":[{\"id\":2,\"claim\":\"Karo: drinks green tea\",\"claimNormalized\":\"karo drinks green tea\",\"certainty\":0.9,\"evidence\":1,\"source\":\"explicit\",\"category\":\"fact\",\"createdAt\":1780003600000,\"verifiedAt\":1780003600000,\"supersededBy\":null,\"provenance\":null,\"provenanceSources\":[],\"deferredUntil\":null,\"freshness\":0.9972260766771478,\"strength\":\"strong\",\"integrityTier\":\"strong\",\"isActive\":true,\"lastChangedAt\":1780003600000,\"similarity\":0.8548504142651103}],\"versionDiff\":null},\"lineage\":[{\"id\":1,\"claim\":\"Karo: drinks tea\",\"claimNormalized\":\"karo drinks tea\",\"certainty\":0.9,\"evidence\":1,\"source\":\"explicit\",\"category\":\"fact\",\"createdAt\":1780000000000,\"verifiedAt\":1780000000000,\"supersededBy\":null,\"provenance\":null,\"provenanceSources\":[],\"deferredUntil\":null,\"freshness\":0.9967645047915336,\"strength\":\"strong\",\"integrityTier\":\"strong\",\"isActive\":true,\"lastChangedAt\":1780000000000}]},\"next\":[{\"kind\":\"use_tool\",\"message\":\"Confirm \\\"Karo: drinks tea\\\" if it still holds.\",\"tool\":\"revise_belief\",\"suggestedInput\":{\"action\":\"confirm\",\"beliefId\":1}},{\"kind\":\"use_tool\",\"message\":\"Correct \\\"Karo: drinks tea\\\" if the understanding has changed.\",\"tool\":\"revise_belief\",\"suggestedInput\":{\"action\":\"correct\",\"beliefId\":1}},{\"kind\":\"inspect_item\",\"message\":\"Inspect belief \\\"Karo: drinks green tea\\\".\",\"tool\":\"inspect_codex_item\",\"suggestedInput\":{\"beliefId\":2}},{\"kind\":\"use_tool\",\"message\":\"Dismiss this proximity pair if the beliefs are unrelated.\",\"tool\":\"dismiss_proximity\",\"suggestedInput\":{\"beliefA\":1,\"beliefB\":2}}]}\n",
+			"err": ""
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "Expected stdin JSON object\n"
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "Expected stdin JSON object\n"
+		},
+		{
+			"code": 2,
+			"out": "{\"ok\":false,\"error\":{\"code\":\"usage_error\",\"message\":\"Expected stdin JSON object\"}}\n",
+			"err": "Expected stdin JSON object\n"
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "Invalid stdin JSON\n"
+		},
+		{
+			"code": 0,
+			"out": "Confirmed \"Karo: drinks tea\" — certainty now 0.93, evidence 2. (id 1)\n",
+			"err": ""
+		},
+		{
+			"code": 3,
+			"out": "id:               1\nclaim:            Karo: drinks tea\ncertainty:        0.93\nevidence:         2\nsource:           explicit\ncategory:         fact\ndisplay strength: strong\nintegrity tier:   strong\ncreated:          2026-05-28 22:26 GMT+2\nlineage:          1\nnearby:\n2  Karo: drinks green tea  [0.90 explicit strong]\n\nid:               2\nclaim:            Karo: drinks green tea\ncertainty:        0.90\nevidence:         1\nsource:           explicit\ncategory:         fact\ndisplay strength: strong\nintegrity tier:   strong\ncreated:          2026-05-28 23:26 GMT+2\nlineage:          2\nnearby:\n1  Karo: drinks tea  [0.93 explicit strong]\n",
+			"err": "Belief 99 does not exist.\n"
+		},
+		{
+			"code": 3,
+			"out": "{\n  \"ok\": false,\n  \"outcome\": \"error\",\n  \"summary\": \"Found 2 of 3 beliefs.\",\n  \"entities\": [\n    {\n      \"kind\": \"belief\",\n      \"id\": 1,\n      \"title\": \"Karo: drinks tea\"\n    },\n    {\n      \"kind\": \"belief\",\n      \"id\": 2,\n      \"title\": \"Karo: drinks green tea\"\n    }\n  ],\n  \"data\": {\n    \"beliefs\": [\n      {\n        \"detail\": {\n          \"id\": 1,\n          \"claim\": \"Karo: drinks tea\",\n          \"claimNormalized\": \"karo drinks tea\",\n          \"certainty\": 0.9299999999999999,\n          \"evidence\": 2,\n          \"source\": \"explicit\",\n          \"category\": \"fact\",\n          \"createdAt\": 1780000000000,\n          \"verifiedAt\": 1780043200000,\n          \"supersededBy\": null,\n          \"provenance\": null,\n          \"provenanceSources\": [],\n          \"deferredUntil\": null,\n          \"freshness\": 0.999345485786837,\n          \"strength\": \"strong\",\n          \"integrityTier\": \"strong\",\n          \"isActive\": true,\n          \"lastChangedAt\": 1780043200000,\n          \"activeSuccessorId\": null,\n          \"lineageDepth\": 1,\n          \"proximity\": [\n            {\n              \"id\": 2,\n              \"claim\": \"Karo: drinks green tea\",\n              \"claimNormalized\": \"karo drinks green tea\",\n              \"certainty\": 0.9,\n              \"evidence\": 1,\n              \"source\": \"explicit\",\n              \"category\": \"fact\",\n              \"createdAt\": 1780003600000,\n              \"verifiedAt\": 1780003600000,\n              \"supersededBy\": null,\n              \"provenance\": null,\n              \"provenanceSources\": [],\n              \"deferredUntil\": null,\n              \"freshness\": 0.9939995564843012,\n              \"strength\": \"strong\",\n              \"integrityTier\": \"strong\",\n              \"isActive\": true,\n              \"lastChangedAt\": 1780003600000,\n              \"similarity\": 0.8548504142651103\n            }\n          ],\n          \"versionDiff\": null\n        },\n        \"lineage\": [\n          {\n            \"id\": 1,\n            \"claim\": \"Karo: drinks tea\",\n            \"claimNormalized\": \"karo drinks tea\",\n            \"certainty\": 0.9299999999999999,\n            \"evidence\": 2,\n            \"source\": \"explicit\",\n            \"category\": \"fact\",\n            \"createdAt\": 1780000000000,\n            \"verifiedAt\": 1780043200000,\n            \"supersededBy\": null,\n            \"provenance\": null,\n            \"provenanceSources\": [],\n            \"deferredUntil\": null,\n            \"freshness\": 0.999345485786837,\n            \"strength\": \"strong\",\n            \"integrityTier\": \"strong\",\n            \"isActive\": true,\n            \"lastChangedAt\": 1780043200000\n          }\n        ]\n      },\n      {\n        \"detail\": {\n          \"id\": 2,\n          \"claim\": \"Karo: drinks green tea\",\n          \"claimNormalized\": \"karo drinks green tea\",\n          \"certainty\": 0.9,\n          \"evidence\": 1,\n          \"source\": \"explicit\",\n          \"category\": \"fact\",\n          \"createdAt\": 1780003600000,\n          \"verifiedAt\": 1780003600000,\n          \"supersededBy\": null,\n          \"provenance\": null,\n          \"provenanceSources\": [],\n          \"deferredUntil\": null,\n          \"freshness\": 0.9939995564843012,\n          \"strength\": \"strong\",\n          \"integrityTier\": \"strong\",\n          \"isActive\": true,\n          \"lastChangedAt\": 1780003600000,\n          \"activeSuccessorId\": null,\n          \"lineageDepth\": 1,\n          \"proximity\": [\n            {\n              \"id\": 1,\n              \"claim\": \"Karo: drinks tea\",\n              \"claimNormalized\": \"karo drinks tea\",\n              \"certainty\": 0.9299999999999999,\n              \"evidence\": 2,\n              \"source\": \"explicit\",\n              \"category\": \"fact\",\n              \"createdAt\": 1780000000000,\n              \"verifiedAt\": 1780043200000,\n              \"supersededBy\": null,\n              \"provenance\": null,\n              \"provenanceSources\": [],\n              \"deferredUntil\": null,\n              \"freshness\": 0.999345485786837,\n              \"strength\": \"strong\",\n              \"integrityTier\": \"strong\",\n              \"isActive\": true,\n              \"lastChangedAt\": 1780043200000,\n              \"similarity\": 0.8548504142651103\n            }\n          ],\n          \"versionDiff\": null\n        },\n        \"lineage\": [\n          {\n            \"id\": 2,\n            \"claim\": \"Karo: drinks green tea\",\n            \"claimNormalized\": \"karo drinks green tea\",\n            \"certainty\": 0.9,\n            \"evidence\": 1,\n            \"source\": \"explicit\",\n            \"category\": \"fact\",\n            \"createdAt\": 1780003600000,\n            \"verifiedAt\": 1780003600000,\n            \"supersededBy\": null,\n            \"provenance\": null,\n            \"provenanceSources\": [],\n            \"deferredUntil\": null,\n            \"freshness\": 0.9939995564843012,\n            \"strength\": \"strong\",\n            \"integrityTier\": \"strong\",\n            \"isActive\": true,\n            \"lastChangedAt\": 1780003600000\n          }\n        ]\n      },\n      {\n        \"id\": 99,\n        \"error\": {\n          \"kind\": \"domain\",\n          \"code\": \"not_found\",\n          \"message\": \"Belief 99 does not exist.\",\n          \"recovery\": \"Search by query to locate a current belief id; for example query=\\\"deployment schedule\\\".\"\n        }\n      }\n    ]\n  }\n}\n",
+			"err": "Belief 99 does not exist.\n"
+		},
+		{
+			"code": 3,
+			"out": "1\n",
+			"err": "Belief 99 does not exist.\n"
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "Missing required argument: beliefId. Usage: ghostpaw-codex belief show <beliefId> [flags]. See ghostpaw-codex belief show --help.\n"
+		},
+		{
+			"code": 0,
+			"out": "id:               1\nclaim:            Karo: drinks tea\ncertainty:        0.93\nevidence:         2\nsource:           explicit\ncategory:         fact\ndisplay strength: strong\nintegrity tier:   strong\ncreated:          2026-05-28 22:26 GMT+2\nnearby:\n2  Karo: drinks green tea  [0.90 explicit strong]\n",
+			"err": ""
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "Unexpected positional: Karo: drinks tea\n"
+		},
+		{
+			"code": 2,
+			"out": "{\"ok\":false,\"error\":{\"code\":\"usage_error\",\"message\":\"Unexpected positional: Karo: drinks tea\"}}\n",
+			"err": "Unexpected positional: Karo: drinks tea\n"
+		},
+		{
+			"code": 0,
+			"out": "Forgot belief 1, superseded to 2. (id 1)\n",
+			"err": ""
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "Unknown flag: --superseded-by. Allowed flags: --belief-id, --successor-id, --provenance\n"
+		},
+		{
+			"code": 0,
+			"out": "{\n  \"ok\": true,\n  \"outcome\": \"success\",\n  \"summary\": \"Permanently deleted 2 beliefs from lineage.\",\n  \"entities\": [],\n  \"data\": {\n    \"deletedIds\": [\n      1,\n      2\n    ]\n  },\n  \"next\": [\n    {\n      \"kind\": \"review_view\",\n      \"message\": \"Check codex status after deletion.\",\n      \"tool\": \"review_codex\",\n      \"suggestedInput\": {\n        \"view\": \"status\"\n      }\n    }\n  ]\n}\n",
+			"err": "WARNING: Hard-deletes the whole lineage (the belief and all its predecessors/successors) and cannot be undone. Use belief forget for soft removal that keeps lineage.\n"
+		},
+		{
+			"code": 3,
+			"out": "{\n  \"ok\": false,\n  \"outcome\": \"error\",\n  \"summary\": \"Could not forget the belief.\",\n  \"entities\": [],\n  \"error\": {\n    \"kind\": \"domain\",\n    \"code\": \"not_found\",\n    \"message\": \"Active belief 2 was not found.\",\n    \"recovery\": \"The belief may have been superseded or deleted. Search by query to locate the current version.\"\n  },\n  \"next\": [\n    {\n      \"kind\": \"use_tool\",\n      \"message\": \"Search for the belief by query to find its current id.\",\n      \"tool\": \"search_codex\"\n    },\n    {\n      \"kind\": \"review_view\",\n      \"message\": \"Check flags to find beliefs needing attention.\",\n      \"tool\": \"review_codex\",\n      \"suggestedInput\": {\n        \"view\": \"flags\"\n      }\n    }\n  ]\n}\n",
+			"err": ""
+		},
+		{
+			"code": 1,
+			"out": "{\n  \"ok\": false,\n  \"outcome\": \"error\",\n  \"summary\": \"Could not dismiss the proximity pair.\",\n  \"entities\": [],\n  \"error\": {\n    \"kind\": \"system\",\n    \"code\": \"system_error\",\n    \"message\": \"Dismissal pairs must reference two distinct beliefs.\"\n  }\n}\n",
+			"err": ""
+		},
+		{
+			"code": 0,
+			"out": "{\n  \"ok\": true,\n  \"outcome\": \"success\",\n  \"summary\": \"0 beliefs flagged for review.\",\n  \"entities\": [],\n  \"data\": {\n    \"payload\": {\n      \"view\": \"flags\",\n      \"data\": []\n    }\n  },\n  \"warnings\": [\n    {\n      \"code\": \"empty_result\",\n      \"message\": \"No beliefs need attention right now.\"\n    }\n  ]\n}\n",
+			"err": ""
+		},
+		{
+			"code": 0,
+			"out": "growingCategories:         none\ncalibrationAlerts:         none\nrevisedHighCertaintyCount: 0\nrepeatedlyRevisedCount:    0\n",
+			"err": ""
+		},
+		{
+			"code": 2,
+			"out": "{\"ok\":false,\"error\":{\"code\":\"usage_error\",\"message\":\"Unknown command: nonsense\"}}\n",
+			"err": "See ghostpaw-codex --help for commands.\nUnknown command: nonsense\n"
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "Unknown command: nonsense\n"
+		},
+		{
+			"code": 2,
+			"out": "",
+			"err": "--db requires a path\n"
+		},
+		{
+			"code": 2,
+			"out": "{\"ok\":false,\"error\":{\"code\":\"usage_error\",\"message\":\"Expected integer for limit: many\"}}\n",
+			"err": "Expected integer for limit: many\n"
+		}
+	],
 	"dates": [
 		{
 			"code": 0,

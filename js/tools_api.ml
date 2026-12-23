@@ -195,7 +195,7 @@ let inspectItemNext id claim =
 
 let useToolNext tool message suggested = Tool.use_tool tool message suggested
 let reviewViewNext view message = Tool.review_next view message
-let retryNext message suggested = Tool.retry_next message suggested
+let retryNext message suggested = Tool.hint "retry_with" message suggested
 let searchNext query message = Tool.search_next query message
 let dismissNext a b = Tool.dismiss_next a b
 let reviseNext action id message = Tool.revise_next action id message

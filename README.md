@@ -175,6 +175,26 @@ import { initCodexTables, read, write } from '@ghostpaw/codex';
 See [Library usage](#library).
 
 
+### OCaml library
+
+The engine itself is an OCaml library with SQLite built in. It works on the same
+files as the command line and the npm package. Pin the repository with opam, or
+vendor it into a dune workspace, and use the library `ghostpaw-codex`:
+
+```ocaml
+let () =
+  Codex.with_open "codex.db" (fun db ->
+      let { belief; _ } : Codex.remembered =
+        Codex.remember db ~source:Explicit ~category:Procedure "Deploys go out on Tuesdays."
+      in
+      Printf.printf "%d: %s\n" belief.id belief.claim;
+      List.iter
+        (fun (hit : Codex.hit) -> print_endline hit.belief.claim)
+        (Codex.recall db "when do we deploy"))
+```
+
+`lib/codex.mli` documents every function.
+
 ## Running inside sandboxed agent harnesses
 
 Inside a Codex CLI `--sandbox workspace-write` session, writes and `migrate` require the database and its
@@ -475,30 +495,32 @@ CLI, SKILL.md and plugin manifests are generated from this registry
 
 ## Performance
 
-CPU time per call (median) with 10,000 beliefs in a file, npm package on Node
-24.14.0 and an Apple M5 that was busy with other work. Release 0.8.0 ran in turns
-with it in the same process:
+CPU time per call (median) with 10,000 beliefs in a file, on Node 24.14.0 and an
+Apple M5 that was busy with other work. All three ran in turns on copies of the
+same database; in brackets is the time saved against release 0.8.0:
 
-| Operation | Now | 0.8.0 |
-|---|---:|---:|
-| `read.recall` | 11 ms | 105 ms |
-| `search_codex` (tool) | 12 ms | 130 ms |
-| MCP `tools/call` search | 12 ms | 116 ms |
-| Search that matches nothing, typos included | 43 ms | 329 ms |
-| `inspect_codex_item` | 2.6 ms | 6.9 ms |
-| `write.remember` (includes proximity scan) | 2.2 ms | 12 ms |
-| `write.correctBelief` | 2.5 ms | 31 ms |
-| `review_codex` status | 22 ms | 32 ms |
-| `read.listFlags` | 40 ms | 89 ms |
-
-From process start to exit, wall clock on the same busy machine, where an empty
-`node` takes about 60 ms:
-
-| Command | Native binary | npm package | 0.8.0 (npm) |
+| Operation | 0.8.0 | npm package | Native library |
 |---|---:|---:|---:|
-| `--version` | 9 ms | 94 ms | 91 ms |
-| First search among 10,000 beliefs | 26 ms | 127 ms | 362 ms |
-| The same with a typo | 35 ms | 163 ms | 787 ms |
+| `read.recall` | 67 ms | 5.0 ms (93%) | 3.3 ms (95%) |
+| MCP `tools/call` search | 59 ms | 4.9 ms (92%) | 3.3 ms (94%) |
+| Search that matches nothing, typos included | 153 ms | 15 ms (90%) | 12 ms (92%) |
+| `inspect_codex_item` | 3.6 ms | 0.55 ms (85%) | 0.38 ms (89%) |
+| `write.remember` (includes proximity scan) | 8.2 ms | 0.71 ms (91%) | 0.50 ms (94%) |
+| `write.correctBelief` | 16 ms | 0.96 ms (94%) | 0.46 ms (97%) |
+| Import of 500 beliefs | 1.9 s | 32 ms (98%) | 29 ms (99%) |
+| `review_codex` status | 10 ms | 5.8 ms (43%) | 1.5 ms (85%) |
+| `read.listFlags` | 38 ms | 20 ms (48%) | 7.2 ms (81%) |
+| Duplicates among 1,000 beliefs | 2.8 s | 76 ms (97%) | 7.8 ms (99.7%) |
+
+A whole command, from process start to exit, where an empty `node` alone takes
+about 45 ms:
+
+| Command | 0.8.0 | npm package | Native binary |
+|---|---:|---:|---:|
+| `--version` | 45 ms | 46 ms | 3 ms (93%) |
+| `search` | 138 ms | 63 ms (54%) | 7 ms (95%) |
+| `belief add` | 123 ms | 104 ms (16%) | 15 ms (88%) |
+| `review flags` | 128 ms | 88 ms (31%) | 14 ms (89%) |
 
 `node test/parity/speed.mjs <dist> <other dist>` compares two builds this way;
 `npm run bench` times one.
