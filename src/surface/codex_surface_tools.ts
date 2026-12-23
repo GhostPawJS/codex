@@ -1,10 +1,10 @@
 import type { CodexDb } from '../database.ts';
 import type { SurfaceTool } from '../surfaces/surface_types.ts';
-import { dismissProximityTool } from '../tools/dismiss_proximity_tool.ts';
-import { importBeliefsTool } from '../tools/import_beliefs_tool.ts';
+import { dismissProximityToolSurface } from '../tools/dismiss_proximity_tool.ts';
+import { importBeliefsToolSurface } from '../tools/import_beliefs_tool.ts';
 import { inspectCodexItemToolSurface } from '../tools/inspect_codex_item_tool.ts';
 import { rememberBeliefToolSurface } from '../tools/remember_belief_tool.ts';
-import { retireBeliefTool } from '../tools/retire_belief_tool.ts';
+import { retireBeliefToolSurface } from '../tools/retire_belief_tool.ts';
 import { reviewCodexToolSurface } from '../tools/review_codex_tool.ts';
 import { reviseBeliefToolSurface } from '../tools/revise_belief_tool.ts';
 import { searchCodexToolSurface } from '../tools/search_codex_tool.ts';
@@ -58,9 +58,9 @@ export const codexMcpSurfaceTools: readonly SurfaceTool<CodexDb>[] = [
 	inspectCodexItemToolSurface,
 	rememberBeliefToolSurface,
 	reviseBeliefToolSurface,
-	retireBeliefTool,
-	dismissProximityTool,
-	importBeliefsTool,
+	retireBeliefToolSurface,
+	dismissProximityToolSurface,
+	importBeliefsToolSurface,
 ].map((tool) => ({
 	name: tool.name,
 	description: tool.description,

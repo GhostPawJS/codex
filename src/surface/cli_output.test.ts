@@ -75,7 +75,9 @@ test('read commands accept JSON, environment opts in, and retire always warns', 
 			const explicit = await invoke([...command, '--json']);
 			assert.equal(explicit.code, 0, command.join(' '));
 			assert.doesNotThrow(() => JSON.parse(explicit.out), command.join(' '));
+			assert.equal((await invoke([...command, '--json', '-q'])).out, explicit.out);
 			process.env.GHOSTPAW_OUTPUT = 'json';
+			assert.equal((await invoke([...command, '--quiet'])).out, explicit.out);
 			const env = await invoke(command);
 			assert.equal(env.code, 0, command.join(' '));
 			assert.deepEqual(JSON.parse(env.out), JSON.parse(explicit.out));

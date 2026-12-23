@@ -2,6 +2,7 @@ import type { CodexDb } from '../database.ts';
 import { CodexValidationError } from '../errors.ts';
 import { buildQueryEmbedding } from '../lib/build_query_embedding.ts';
 import { deserializeVectorBlob } from '../lib/deserialize_vector_blob.ts';
+import { editDistance } from '../lib/edit_distance.ts';
 import { hybridRecall } from '../lib/hybrid_recall.ts';
 import { computeRecallWeight } from '../lib/recall_weight.ts';
 import { resolveNow } from '../resolve_now.ts';
@@ -19,20 +20,8 @@ function nearToken(a: string, b: string): boolean {
 	if (a.length < 4 || b.length < 4) return false;
 	const bound = Math.min(2, Math.floor(Math.max(a.length, b.length) / 4));
 	if (Math.abs(a.length - b.length) > bound) return false;
-	let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
-	for (let i = 1; i <= a.length; i++) {
-		const current = [i];
-		for (let j = 1; j <= b.length; j++)
-			current[j] = Math.min(
-				(current[j - 1] ?? 0) + 1,
-				(previous[j] ?? 0) + 1,
-				(previous[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
-			);
-		previous = current;
-	}
-	return (previous[b.length] ?? Infinity) <= bound;
+	return editDistance(a, b) <= bound;
 }
-
 function quoteFts(text: string): string {
 	return `"${text.replaceAll('"', '""')}"`;
 }

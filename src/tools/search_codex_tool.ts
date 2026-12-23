@@ -1,5 +1,5 @@
 import { queryTokenWeights } from '../beliefs/query_token_weights.ts';
-import type { RecallResultItem } from '../beliefs/types.ts';
+import { BELIEF_CATEGORIES, BELIEF_SOURCES, type RecallResultItem } from '../beliefs/types.ts';
 import type { CodexDb } from '../database.ts';
 import * as read from '../read.ts';
 import { translateToolError } from './tool_errors.ts';
@@ -29,6 +29,7 @@ export function searchCodexToolHandler(
 	db: CodexDb,
 	input: {
 		query: string;
+		claims?: boolean;
 		fts?: boolean;
 		prefix?: string;
 		topic?: string;
@@ -41,16 +42,16 @@ export function searchCodexToolHandler(
 	const invalid = validateToolInput(searchCodexToolSurface.inputSchema, input);
 	if (invalid) return invalid;
 	try {
-		const options: Parameters<typeof read.recall>[2] = {
-			fts: input.fts,
-			prefix: input.prefix,
-			topic: input.topic,
-			limit: input.limit,
-			minScore: input.minScore,
-		};
-		if (input.category) options.category = input.category as typeof options.category;
-		if (input.source) options.source = input.source as typeof options.source;
-		const results = read.recall(db, input.query, options);
+		const { fts, prefix, topic, limit, minScore, category, source } = input;
+		const results = read.recall(db, input.query, {
+			fts,
+			prefix,
+			topic,
+			limit,
+			minScore,
+			category,
+			source,
+		} as Parameters<typeof read.recall>[2]);
 		const entities = results.slice(0, 5).map((r) => toBeliefIdRef(r.id, r.claim));
 		const next =
 			results.length > 0
@@ -96,6 +97,7 @@ export function searchCodexToolHandler(
 	}
 }
 
+const claimsHelp = 'Plain output: id | recall score | claim (200 characters).';
 export const searchCodexToolSurface = {
 	name: searchCodexToolName,
 	description:
@@ -108,6 +110,7 @@ export const searchCodexToolSurface = {
 	readOnly: true,
 	inputSchema: objectSchema(
 		{
+			claims: booleanSchema(claimsHelp),
 			topic: stringSchema('Optional non-empty exact topic label.'),
 			fts: booleanSchema('Use raw FTS5 syntax; defaults to false.'),
 			prefix: stringSchema('Case-insensitive claim prefix; query is required.'),
@@ -116,14 +119,8 @@ export const searchCodexToolSurface = {
 			minScore: numberSchema(
 				'Minimum final recall score, default 0.01; relative relevance filtering also applies.',
 			),
-			category: enumSchema(
-				['preference', 'fact', 'procedure', 'capability', 'custom'],
-				'Optional category filter.',
-			),
-			source: enumSchema(
-				['explicit', 'observed', 'distilled', 'inferred'],
-				'Optional source filter.',
-			),
+			category: enumSchema([...BELIEF_CATEGORIES], 'Optional category filter.'),
+			source: enumSchema([...BELIEF_SOURCES], 'Optional source filter.'),
 		},
 		['query'],
 		'Search active beliefs by query.',
@@ -139,6 +136,7 @@ export const searchCodexTool = defineCodexTool<
 	supportsClarification: false,
 	targetKinds: ['belief'],
 	inputDescriptions: {
+		claims: claimsHelp,
 		fts: 'Use raw FTS5 syntax; defaults to false.',
 		prefix: 'Case-insensitive claim prefix after trimming leading whitespace. Query is required.',
 		query: 'Free-form natural language query describing what to recall.',

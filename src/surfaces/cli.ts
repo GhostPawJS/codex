@@ -1,7 +1,7 @@
 import { type Readable, Writable } from 'node:stream';
-import { runCliCommand } from './cli_commands.ts';
+import { cliExitCode, runCliCommand } from './cli_commands.ts';
 import { cliVersion } from './cli_version.ts';
-import { isErrorResult, type JsonSchema, type SurfaceTool } from './surface_types.ts';
+import type { JsonSchema, SurfaceTool } from './surface_types.ts';
 import { validateInput } from './validate_input.ts';
 
 export interface ToolCliOptions<TCtx> {
@@ -48,75 +48,50 @@ export async function runToolCli<TCtx>(
 	argv: string[],
 	options: ToolCliOptions<TCtx>,
 ): Promise<number> {
-	const originalOptions = options;
-	const notice = (opts: { db?: string }) => {
-		if (opts.db !== undefined || process.env.GHOSTPAW_QUIET === '1') return;
-		const end = argv.indexOf('--');
-		if (argv.slice(0, end < 0 ? argv.length : end).some((arg) => arg === '--quiet' || arg === '-q'))
-			return;
-		const path = originalOptions.defaultDbPath?.();
-		if (path !== undefined)
-			(originalOptions.stderr ?? process.stderr).write(`using default db ${path}\n`);
-	};
-	options = {
-		...options,
-		openContext: (opts, readOnly, stderr, report) => {
-			notice(opts);
-			return originalOptions.openContext(opts, readOnly, stderr, report);
-		},
-		...(options.commands?.mcp
-			? {
-					commands: {
-						...options.commands,
-						mcp: (opts: { db?: string }) => {
-							notice(opts);
-							return originalOptions.commands?.mcp?.(opts);
-						},
-					},
-				}
-			: {}),
-	};
 	if (process.env.GHOSTPAW_OUTPUT === 'json') argv = ['--json', ...argv];
-	argv = argv.map((arg, i) =>
-		argv.slice(0, i).includes('--') ? arg : ({ '-q': '--quiet', '-j': '--json' }[arg] ?? arg),
-	);
 	const end = argv.indexOf('--');
-	if (
-		argv
-			.slice(0, end < 0 ? argv.length : end)
-			.some((arg) => ['--version', '-V', '-v'].includes(arg))
-	) {
-		if (!argv.includes('--quiet'))
+	const flags = argv
+		.slice(0, end < 0 ? argv.length : end)
+		.map((arg) => (arg === '-q' ? '--quiet' : arg === '-j' ? '--json' : arg));
+	argv = flags.concat(argv.slice(flags.length));
+	const silent = flags.includes('--quiet');
+	const explicitJson = flags.includes('--json');
+	const quiet = silent && !explicitJson;
+	const stderr = options.stderr ?? process.stderr;
+	const notice = (opts: { db?: string }) => {
+		if (silent || opts.db !== undefined || process.env.GHOSTPAW_QUIET === '1') return;
+		const path = options.defaultDbPath?.();
+		if (path !== undefined) stderr.write(`using default db ${path}\n`);
+	};
+	const discard = new Writable({
+		write(_chunk, _encoding, done) {
+			done();
+		},
+	});
+	const open: ToolCliOptions<TCtx>['openContext'] = (opts, readOnly, output, report) => {
+		notice(opts);
+		return options.openContext(opts, readOnly, silent && explicitJson ? discard : output, report);
+	};
+	if (flags.some((arg) => ['--version', '-V', '-v'].includes(arg))) {
+		if (!quiet)
 			(options.stdout ?? process.stdout).write(
 				`${cliVersion(options.version, { bin: options.bin, args: argv })}\n`,
 			);
 		return 0;
 	}
-	const modern = await runCliCommand(argv, options);
+	const modern = await runCliCommand(argv, { ...options, openContext: open }, explicitJson, silent);
 	if (modern !== undefined) return modern;
-	const quiet = argv.includes('--quiet');
-	const explicitJson = argv.includes('--json');
-	if (quiet)
-		options = {
-			...options,
-			stdout: new Writable({
-				write(_chunk, _encoding, cb) {
-					cb();
-				},
-			}),
-		};
-	const stdout = options.stdout ?? process.stdout;
-	const stderr = options.stderr ?? process.stderr;
+	const stdout = quiet ? discard : (options.stdout ?? process.stdout);
 	const stdin = options.stdin ?? process.stdin;
 	const args = argv.filter(
 		(arg) => arg !== '--quiet' && arg !== '--no-color' && !(explicitJson && arg === '--json'),
 	);
 	let db: string | undefined;
 	let compact = false;
-	const fail = (message: string, code = 2) => {
+	const fail = (message: string, code = 2, reason = 'cli_error') => {
 		stderr.write(`${message}\n`);
 		if (explicitJson)
-			stdout.write(`${JSON.stringify({ ok: false, error: { code: 'cli_error', message } })}\n`);
+			stdout.write(`${JSON.stringify({ ok: false, error: { code: reason, message } })}\n`);
 		return code;
 	};
 	for (let i = 0; i < args.length; i++) {
@@ -138,10 +113,6 @@ export async function runToolCli<TCtx>(
 		stdout.write(
 			`${options.bin} ${options.version}\n${options.description}\n\nUsage: ${options.bin} [--db path] <command>\nCommands: tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, mcp, skill\nOptions: --help, --version, --compact\n\n${options.tools.map((tool) => `${tool.name}  ${tool.description}`).join('\n')}\n`,
 		);
-		return 0;
-	}
-	if (['--version', '-V', '-v', 'version'].includes(command)) {
-		stdout.write(`${cliVersion(options.version, { bin: options.bin, args: argv })}\n`);
 		return 0;
 	}
 	if (command === 'tools') {
@@ -168,6 +139,7 @@ export async function runToolCli<TCtx>(
 	}
 	if (command === 'mcp') {
 		if (!options.commands?.mcp) return fail('mcp command unavailable');
+		notice(ctxOptions);
 		await options.commands.mcp(ctxOptions);
 		return 0;
 	}
@@ -260,28 +232,21 @@ export async function runToolCli<TCtx>(
 	if (errors.length) return fail(errors.join('\n'), 2);
 	let context: TCtx;
 	try {
-		context = await options.openContext(ctxOptions, tool.readOnly, stderr);
+		context = await open(ctxOptions, tool.readOnly, stderr);
 	} catch (cause) {
 		if (cause instanceof Error && 'exitCode' in cause)
-			return fail(cause.message, Number(cause.exitCode));
+			return fail(
+				cause.message,
+				Number(cause.exitCode),
+				'code' in cause && cause.code === 'read_only' ? cause.code : undefined,
+			);
 		return fail(String(cause), (cause as { code?: string }).code === 'not_found' ? 3 : 70);
 	}
 	try {
 		if (tool.name === 'retire_belief') stderr.write(`${tool.description}\n`);
 		const result = await tool.handler(context, input as Record<string, unknown>);
 		stdout.write(`${JSON.stringify(result, null, compact ? undefined : 2)}\n`);
-		if (
-			typeof result === 'object' &&
-			result !== null &&
-			'outcome' in result &&
-			result.outcome === 'needs_clarification'
-		)
-			return 2;
-		const errorCode = (result as { error?: { code?: string } }).error?.code;
-		if (errorCode === 'invalid_input') return 2;
-		if (errorCode === 'not_found') return 3;
-		if (errorCode === 'conflict' || errorCode === 'version_mismatch') return 4;
-		return isErrorResult(result) ? 1 : 0;
+		return cliExitCode(result ?? {});
 	} catch (cause) {
 		return fail(String(cause), 70);
 	} finally {

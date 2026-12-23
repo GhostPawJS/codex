@@ -1,5 +1,5 @@
 import { getStrengthTier } from '../beliefs/map_belief_row.ts';
-import type { BeliefRecord } from '../beliefs/types.ts';
+import type { BeliefRecord, RecallResultItem } from '../beliefs/types.ts';
 import type { SurfaceTool } from '../surfaces/surface_types.ts';
 
 export function renderCodexPlainResult(
@@ -14,7 +14,7 @@ export function renderCodexPlainResult(
 		data: {
 			supersededId?: number;
 			nearest?: { id: number; claim: string; similarity: number };
-			results?: BeliefRecord[];
+			results?: RecallResultItem[];
 			payload?: { view: string; data: unknown };
 			belief?: BeliefRecord & { proximity?: BeliefRecord[] };
 			detail?: BeliefRecord & { proximity?: BeliefRecord[]; activeSuccessorId?: number | null };
@@ -87,6 +87,13 @@ export function renderCodexPlainResult(
 		const status = data.payload.data as { prefixCounts: { prefix: string; count: number }[] };
 		return status.prefixCounts.map(({ prefix, count }) => `${count} ${prefix}\n`).join('');
 	}
+	if (data.results && input.claims)
+		return data.results
+			.map(
+				(b) =>
+					`${b.id} | ${(b.recallScore ?? b.certainty).toFixed(2)} | ${[...claim(b.claim)].slice(0, 200).join('')}\n`,
+			)
+			.join('');
 	const list =
 		data.results ??
 		(Array.isArray(data.payload?.data)

@@ -10,9 +10,8 @@ import { appendProximityVector, currentProximitySnapshot } from './proximity_vec
 import { sourceInitialCertainty } from './source_initial_certainty.ts';
 import type { BeliefRow, RememberBeliefInput, RememberOptions, RememberResult } from './types.ts';
 import {
-	assertBeliefCategory,
 	assertBeliefClaim,
-	assertBeliefSource,
+	assertBeliefFields,
 	assertBeliefTopic,
 	clampCertainty,
 } from './validators.ts';
@@ -24,8 +23,7 @@ export function remember(
 ): RememberResult {
 	assertBeliefTopic(input.topic);
 	assertBeliefClaim(input.claim);
-	assertBeliefSource(input.source);
-	assertBeliefCategory(input.category);
+	assertBeliefFields(input.source, input.category);
 	const timestamp = resolveNow(options?.now);
 	const prepared = prepareBeliefStorage(input.claim);
 	const certainty = clampCertainty(input.certainty ?? sourceInitialCertainty(input.source));

@@ -4,7 +4,8 @@ import {
 	importBeliefs,
 	parseBeliefImport,
 } from '../beliefs/import_beliefs.ts';
-import { BELIEF_SOURCES, type RememberBeliefInput } from '../beliefs/types.ts';
+import type { RememberBeliefInput } from '../beliefs/types.ts';
+import { validCategories, validSources } from '../beliefs/validators.ts';
 import type { CodexDb } from '../database.ts';
 import { CodexValidationError } from '../errors.ts';
 import { translateToolError } from './tool_errors.ts';
@@ -29,7 +30,7 @@ export function importBeliefsToolHandler(
 	db: CodexDb,
 	input: ImportBeliefsToolInput,
 ): ToolResult<ImportBeliefsResult> {
-	const invalid = validateToolInput(importBeliefsTool.inputSchema, input);
+	const invalid = validateToolInput(importBeliefsToolSurface.inputSchema, input);
 	if (invalid) return invalid;
 	try {
 		if ((input.items === undefined) === (input.input === undefined))
@@ -66,14 +67,33 @@ export function importBeliefsToolHandler(
 		return translateToolError(error, { summary: 'Could not import beliefs.' });
 	}
 }
-export const importBeliefsTool = defineCodexTool<ImportBeliefsToolInput, ImportBeliefsResult>({
+const requirements = `Each item requires claim, category and source. ${validCategories} ${validSources}`;
+const metadata = {
 	name: importBeliefsToolName,
-	description:
-		'Import a JSON array or JSON Lines of beliefs atomically; report indexed ids or errors. Dry runs roll back and return provisional ids.',
+	description: `Import a JSON array or JSON Lines atomically. ${requirements}`,
 	whenToUse: 'Use for batch capture of existing beliefs.',
 	whenNotToUse: 'Use remember_belief for one belief and revise_belief for revisions.',
 	sideEffects: 'writes_state',
 	readOnly: false,
+} as const;
+export const importBeliefsToolSurface = {
+	...metadata,
+	inputSchema: objectSchema(
+		{
+			items: arraySchema({}, 'Belief objects; each item is validated inside the batch.'),
+			input: stringSchema(
+				`JSON array or JSON Lines text; CLI accepts @file or @- stdin. ${requirements}`,
+			),
+			dryRun: booleanSchema('Validate and roll back; ids are provisional.'),
+		},
+		[],
+		'Atomic belief import.',
+	),
+	handler: importBeliefsToolHandler,
+} as const;
+
+export const importBeliefsTool = defineCodexTool<ImportBeliefsToolInput, ImportBeliefsResult>({
+	...metadata,
 	supportsClarification: false,
 	targetKinds: ['belief'],
 	inputDescriptions: {
@@ -84,16 +104,6 @@ export const importBeliefsTool = defineCodexTool<ImportBeliefsToolInput, ImportB
 	},
 	outputDescription:
 		'Indexed ids on success (provisional for dry run). On failure error.details.items reports per-item errors; all writes roll back.',
-	inputSchema: objectSchema(
-		{
-			items: arraySchema({}, 'Belief objects; each item is validated inside the batch.'),
-			input: stringSchema(
-				`JSON array or JSON Lines text; CLI accepts @file or @- stdin. Valid sources: ${BELIEF_SOURCES.join(', ')}.`,
-			),
-			dryRun: booleanSchema('Validate and roll back; ids are provisional.'),
-		},
-		[],
-		'Atomic belief import.',
-	),
+	inputSchema: importBeliefsToolSurface.inputSchema,
 	handler: importBeliefsToolHandler,
 });

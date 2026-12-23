@@ -9,26 +9,21 @@ interface TranslateErrorOptions {
 	next?: ToolNextStepHint[] | undefined;
 }
 
-function mapCodexErrorCode(code: string): { kind: ToolErrorKind; toolCode: ToolErrorCode } {
-	switch (code) {
-		case 'not_found':
-			return { kind: 'domain', toolCode: 'not_found' };
-		case 'validation':
-			return { kind: 'protocol', toolCode: 'invalid_input' };
-		case 'state':
-		case 'conflict':
-			return { kind: 'domain', toolCode: 'invalid_state' };
-		default:
-			return { kind: 'system', toolCode: 'system_error' };
-	}
-}
-
 export function translateToolError(
 	error: unknown,
 	options: TranslateErrorOptions = {},
 ): ToolFailure {
 	if (isCodexError(error)) {
-		const { kind, toolCode } = mapCodexErrorCode(error.code);
+		const toolCode: ToolErrorCode =
+			error.code === 'validation'
+				? 'invalid_input'
+				: error.code === 'not_found'
+					? 'not_found'
+					: error.code === 'state' || error.code === 'conflict'
+						? 'invalid_state'
+						: 'system_error';
+		const kind: ToolErrorKind =
+			toolCode === 'system_error' ? 'system' : toolCode === 'invalid_input' ? 'protocol' : 'domain';
 		const next =
 			options.next ??
 			(error.code === 'not_found'
@@ -41,9 +36,9 @@ export function translateToolError(
 					]
 				: []);
 		const result = toolFailure(kind, toolCode, options.summary ?? error.message, error.message, {
-			next: next.length > 0 ? next : undefined,
+			next,
 		});
-		if (error.code === 'state' || error.code === 'conflict')
+		if (toolCode === 'invalid_state')
 			result.error.recovery = 'Inspect the belief and choose an active id; for example beliefId=1.';
 		if (error.code === 'validation')
 			result.error.recovery = `Check the input fields: ${error.message.replace(/\.$/, '')}. Example: claim="Deploys go out on Tuesdays.", beliefId=1. See the tool schema for valid values.`;

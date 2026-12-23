@@ -319,11 +319,22 @@ invocation.
 `show` and `get` are aliases for `belief show`. With several ids, JSON
 returns ordered `data.beliefs` entries containing `{detail, lineage}` or
 `{id, error}`. Missing ids produce exit 3 and keep the other results.
-Search hits are in `data.results`. Use `belief import @path` for files.
-Valid sources are explicit, observed, distilled and inferred. Import failures
-report indexed rollback reasons.
+Search hits are in `data.results`. In plain output, `search -q` prints one id
+per line. With or without `-q`, `search --claims` prints `id | score | claim`
+using the relevance score (`recallScore`) to two decimal places and up to 200
+characters of the claim on one line. With `--json` or `GHOSTPAW_OUTPUT=json`,
+`--claims` leaves results unchanged and `-q` suppresses notices on stderr.
+
+Use `belief import @path` for JSON arrays or JSON Lines. Each item requires
+`claim`, `category` and `source`. Valid categories are `preference`, `fact`,
+`procedure`, `capability` and `custom`. Valid sources are `explicit`, `observed`,
+`distilled` and `inferred`. For a `prediction` category, consider `custom`.
+For an `external` source, consider `inferred` or use `observed` for first-hand
+observations. Both foreign values fail validation. Import errors identify
+the item index and roll back the batch.
+
 Use `--json` for the full tool result (`--compact` removes indentation).
-`--quiet` prints all result ids for search, flags and log, and the affected id
+In plain mode, `--quiet` prints all result ids for search, flags and log, and the affected id
 for writes; status, trends and version are silent. Errors include recovery
 hints on stderr. Clarification includes a question and missing flags, exiting 3.
 

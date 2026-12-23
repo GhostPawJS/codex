@@ -37,7 +37,10 @@ export function cliCommands<T>(tools: readonly SurfaceTool<T>[]) {
 export async function runCliCommand<T>(
 	argv: string[],
 	options: ToolCliOptions<T>,
+	json = argv.includes('--json') || argv.includes('-j'),
+	silent = argv.includes('--quiet') || argv.includes('-q'),
 ): Promise<number | undefined> {
+	const quiet = silent && !json;
 	const stdout = options.stdout ?? process.stdout;
 	const stderr = options.stderr ?? process.stderr;
 	const stdin = options.stdin ?? process.stdin;
@@ -46,17 +49,15 @@ export async function runCliCommand<T>(
 	const batch = options.commands?.batch;
 	const canonical = tree.find((command) => command.path === batch?.path);
 	if (canonical && batch) tree.push(...batch.aliases.map((path) => ({ ...canonical, path })));
-	let json = argv.includes('--json') || argv.includes('-j'),
-		quiet = argv.includes('--quiet') || argv.includes('-q'),
-		compact = false,
+	let compact = false,
 		help = false;
 	const writeText = (text: string) => stdout.write(json ? `${JSON.stringify(text)}\n` : text);
 	let db: string | undefined;
-	const fail = (message: string, code: number) => {
+	const fail = (message: string, code: number, reason?: string) => {
 		stderr.write(`${message}\n`);
-		if (json && !quiet)
+		if (json)
 			stdout.write(
-				`${JSON.stringify({ ok: false, error: { code: code === 2 ? 'usage_error' : code === 3 ? 'not_found' : 'internal_error', message } })}\n`,
+				`${JSON.stringify({ ok: false, error: { code: reason === 'read_only' ? reason : code === 2 ? 'usage_error' : code === 3 ? 'not_found' : 'internal_error', message } })}\n`,
 			);
 		return code;
 	};
@@ -84,15 +85,9 @@ export async function runCliCommand<T>(
 			if (flag === '--db' || flag?.startsWith('--db=')) {
 				db = flag === '--db' ? args.splice(i + 1, 1)[0] : flag.slice(5);
 				if (!db || /^--[a-z]/i.test(db)) throw new CliUsageError('--db requires a path');
-			} else if (flag === '--json' || flag === '-j') json = true;
-			else if (flag === '--quiet' || flag === '-q') quiet = true;
-			else if (flag === '--compact') compact = true;
+			} else if (flag === '--compact') compact = true;
 			else if (flag === '--help' || flag === '-h') help = true;
-			else if (['--version', '-V', '-v'].includes(flag ?? '')) {
-				if (!quiet)
-					stdout.write(`${cliVersion(options.version, { bin: options.bin, args: argv })}\n`);
-				return 0;
-			} else if (flag !== '--no-color') continue;
+			else if (!['--no-color', '--quiet', '--json', '-j', '-q'].includes(flag ?? '')) continue;
 			args.splice(i--, 1);
 		}
 		if (args[0] === 'version') {
@@ -110,29 +105,24 @@ export async function runCliCommand<T>(
 			.find((command) => command.path.split(' ').every((part, i) => args[i] === part));
 		const isBatch = canonical && entry?.tool === canonical.tool;
 		const specFor = (command: (typeof tree)[number]): CliSpec => {
-			const argument = (name: string, schema: JsonSchema): CliArgument => ({
-				name,
-				...(name === 'claim' ? { short: 'c' } : {}),
-				type: command.tool.cli?.valueParsers?.[
-					name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
-				]
-					? 'string'
-					: schema.type === 'object' || !schema.type
-						? 'json'
-						: (schema.type as CliArgument['type']),
-				description: schema.description,
-				enum: schema.enum,
-				parseValue:
-					command.tool.cli?.valueParsers?.[
-						name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
-					],
-				...(command.tool.cli?.fileArgs?.includes(
-					name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()),
-				)
-					? { file: true }
-					: {}),
-				...(schema.items?.type ? { itemType: schema.items.type as CliArgument['type'] } : {}),
-			});
+			const argument = (name: string, schema: JsonSchema, key = name): CliArgument => {
+				const cli = command.tool.cli;
+				const parseValue = cli?.valueParsers?.[key];
+				return {
+					name,
+					...(key === 'claim' ? { short: 'c' } : {}),
+					type: parseValue
+						? 'string'
+						: schema.type === 'object' || !schema.type
+							? 'json'
+							: (schema.type as CliArgument['type']),
+					description: schema.description,
+					enum: schema.enum,
+					parseValue,
+					file: cli?.fileArgs?.includes(key) ?? false,
+					...(schema.items?.type ? { itemType: schema.items.type as CliArgument['type'] } : {}),
+				};
+			};
 			const properties = command.tool.inputSchema.properties ?? {};
 			return {
 				command: `${options.bin} ${command.path}`,
@@ -158,6 +148,7 @@ export async function runCliCommand<T>(
 						...argument(
 							name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
 							schema,
+							name,
 						),
 						required: false,
 						description: `${schema.description ?? ''}${command.tool.inputSchema.required?.includes(name) ? ' (required)' : ''}`,
@@ -175,7 +166,7 @@ export async function runCliCommand<T>(
 			} else {
 				if (args.length !== 1) throw new CliUsageError('migrate accepts no arguments');
 				const context = await open(false, (before, after) => {
-					if (json && !quiet) stdout.write(`${JSON.stringify({ ok: true, before, after })}\n`);
+					if (json) stdout.write(`${JSON.stringify({ ok: true, before, after })}\n`);
 				});
 				await options.closeContext?.(context);
 			}
@@ -228,29 +219,30 @@ export async function runCliCommand<T>(
 			if (!['bash', 'zsh', 'fish'].includes(shell ?? ''))
 				throw new CliUsageError('Expected completion shell: bash, zsh or fish');
 			if (quiet) return 0;
-			const words = [...new Set(tree.flatMap((command) => command.path.split(' ')))].concat([
-				'alias',
-				'add',
-				'remove',
-				'list',
-				'migrate',
-				'mcp',
-				'skill',
-				'tools',
-				'describe',
-				'call',
-				'completions',
-				'version',
-			]);
-			if (shell === 'bash') writeText(`complete -W '${words.join(' ')}' ${options.bin}\n`);
+			const words = [...new Set(tree.flatMap((command) => command.path.split(' ')))]
+				.concat([
+					'alias',
+					'add',
+					'remove',
+					'list',
+					'migrate',
+					'mcp',
+					'skill',
+					'tools',
+					'describe',
+					'call',
+					'completions',
+					'version',
+				])
+				.join(' ');
+			if (shell === 'bash') writeText(`complete -W '${words}' ${options.bin}\n`);
 			else if (shell === 'zsh')
-				writeText(`#compdef ${options.bin}\n_arguments '*:command:(${words.join(' ')})'\n`);
-			else if (shell === 'fish')
-				writeText(`complete -c ${options.bin} -f -a '${words.join(' ')}'\n`);
-			else throw new CliUsageError('Expected completion shell: bash, zsh or fish');
+				writeText(`#compdef ${options.bin}\n_arguments '*:command:(${words})'\n`);
+			else writeText(`complete -c ${options.bin} -f -a '${words}'\n`);
+
 			return 0;
 		}
-		if (!entry && !quiet) stderr.write(`See ${options.bin} --help for commands.\n`);
+		if (!entry && !silent) stderr.write(`See ${options.bin} --help for commands.\n`);
 		if (!entry) throw new CliUsageError(`Unknown command: ${args.join(' ')}`);
 		const rest = args.slice(entry.path.split(' ').length);
 		let base: unknown = {};
@@ -310,32 +302,14 @@ export async function runCliCommand<T>(
 				const result = batch.run(context, ids, quiet, compact);
 				if (result.diagnostic) stderr.write(result.diagnostic);
 				stdout.write(
-					json && !quiet
-						? `${JSON.stringify(result.data, null, compact ? undefined : 2)}\n`
-						: result.text,
+					json ? `${JSON.stringify(result.data, null, compact ? undefined : 2)}\n` : result.text,
 				);
 				return result.code;
 			}
 			if (entry.tool.name === 'retire_belief') stderr.write(`${entry.tool.description}\n`);
 			const result = await entry.tool.handler(context, input);
-			const record = result as {
-				ok?: boolean;
-				outcome?: string;
-				error?: { code?: string; message?: string; recovery?: string };
-				clarification?: { question: string; missing: string[] };
-				summary?: string;
-				data?: unknown;
-			};
-			const code =
-				record.error?.code === 'invalid_input' || record.outcome === 'needs_clarification'
-					? 2
-					: record.error?.code === 'not_found'
-						? 3
-						: ['conflict', 'version_mismatch'].includes(record.error?.code ?? '')
-							? 4
-							: record.ok === false
-								? 1
-								: 0;
+			const record = result as CliResult;
+			const code = cliExitCode(record);
 			if (
 				code === 2 &&
 				entry.tool.cli?.fileArgs?.includes(field) &&
@@ -353,8 +327,7 @@ export async function runCliCommand<T>(
 					`${record.clarification?.question ?? record.error?.message ?? record.summary ?? 'Tool failed'}\n${missing?.length ? `Missing: ${missing.join(', ')}\n` : ''}${record.error?.recovery ? `${record.error.recovery}\n` : ''}`,
 				);
 			}
-			if (json && !quiet)
-				stdout.write(`${JSON.stringify(result, null, compact ? undefined : 2)}\n`);
+			if (json) stdout.write(`${JSON.stringify(result, null, compact ? undefined : 2)}\n`);
 			else if (!code && options.formatResult) {
 				stdout.write(options.formatResult(result, entry.tool, input, quiet, compact));
 				const warnings = (result as { warnings?: { code?: string; message?: string }[] }).warnings;
@@ -377,6 +350,27 @@ export async function runCliCommand<T>(
 					: (error as { code?: string }).code === 'not_found'
 						? 3
 						: 70),
+			(error as { code?: string }).code,
 		);
 	}
+}
+
+type CliResult = {
+	ok?: boolean;
+	outcome?: string;
+	error?: { code?: string; message?: string; recovery?: string };
+	clarification?: { question: string; missing: string[] };
+	summary?: string;
+	data?: unknown;
+};
+export function cliExitCode(record: CliResult) {
+	return record.error?.code === 'invalid_input' || record.outcome === 'needs_clarification'
+		? 2
+		: record.error?.code === 'not_found'
+			? 3
+			: ['conflict', 'version_mismatch'].includes(record.error?.code ?? '')
+				? 4
+				: record.ok === false
+					? 1
+					: 0;
 }

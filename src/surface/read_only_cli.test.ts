@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import {
 	chmodSync,
 	existsSync,
@@ -15,6 +16,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { Readable, Writable } from 'node:stream';
 import { type TestContext, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { initLegacy060 } from '../beliefs/fixtures/legacy_060.ts';
 import { createCodexMcpServer } from '../mcp.ts';
 import { runToolCli } from '../surfaces/cli.ts';
@@ -239,4 +241,63 @@ test('reads preserve rollback journal mode and identify an incomplete search sch
 	assert.equal(result.code, 1);
 	assert.match(result.err, /ghostpaw-codex migrate/);
 	assert.deepEqual(snapshot(path), incomplete);
+});
+
+test('write opens identify read-only WAL sidecars, database and directory', async (t) => {
+	const { dir, path } = fixture(t);
+	const wal = `${path}-wal`,
+		shm = `${path}-shm`;
+	assert.equal((await invoke(path, 'migrate')).code, 0);
+	const restore = () => {
+		chmodSync(dir, 0o700);
+		for (const file of [path, wal, shm]) if (existsSync(file)) chmodSync(file, 0o600);
+	};
+	try {
+		for (const args of [
+			['migrate', '--json'],
+			add,
+			[
+				'call',
+				'remember_belief',
+				JSON.stringify({ claim: 'y', source: 'explicit', category: 'fact' }),
+				'--json',
+			],
+		]) {
+			// Leave real uncheckpointed WAL frames after the writer exits.
+			await promisify(execFile)(process.execPath, [
+				'--no-warnings',
+				'-e',
+				`const db=new (require('node:sqlite').DatabaseSync)(process.argv[1]); db.exec('PRAGMA user_version=1'); process.exit(0)`,
+				path,
+			]);
+			assert.ok(statSync(wal).size > 0);
+			for (const file of [path, wal, shm]) chmodSync(file, 0o400);
+			chmodSync(path, 0o600);
+			const result = await invoke(path, ...args);
+			if (process.getuid?.() !== 0) {
+				assert.equal(result.code, 1, result.err);
+				const { error } = JSON.parse(result.out);
+				assert.equal(error.code, 'read_only');
+				assert.equal(result.err, `${error.message}\n`);
+				for (const part of [wal, shm, 'read-only', 'chmod u+w'])
+					assert.ok(result.err.includes(part), result.err);
+			}
+			restore();
+		}
+		assert.equal((await invoke(path, 'migrate')).code, 0);
+		for (const [file, mode] of [
+			[dir, 0o500],
+			[path, 0o400],
+		] as const) {
+			chmodSync(file, mode);
+			const result = await invoke(path, 'migrate');
+			if (process.getuid?.() !== 0) {
+				assert.equal(result.code, 1, result.err);
+				assert.ok(result.err.startsWith(`Cannot write database: ${file} (read-only)`), result.err);
+			}
+			restore();
+		}
+	} finally {
+		restore();
+	}
 });

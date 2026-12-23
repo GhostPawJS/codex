@@ -45,6 +45,11 @@ test('default database notice is stderr-only, suppressible and limited to databa
 		assert.equal(normal.opened, true);
 		assert.equal(normal.err, `using default db ${resolveCodexDbPath()}\n`);
 		assert.equal((await invoke(['search', 'memory', '--quiet'])).err, '');
+		const json = await invoke(['search', 'memory', '--json']);
+		const quietJson = await invoke(['search', 'memory', '--json', '-q']);
+		assert.equal(json.err, normal.err);
+		assert.equal(quietJson.err, '');
+		assert.equal(quietJson.out, json.out);
 		process.env.GHOSTPAW_QUIET = '1';
 		const silent = await invoke(['search', 'memory']);
 		assert.equal(silent.err, '');

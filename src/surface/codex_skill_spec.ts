@@ -95,7 +95,7 @@ Search before adding with \`search_codex\` (CLI: \`ghostpaw-codex search\`): \`g
 - \`ghostpaw-codex belief defer <id> --deferred-until +7d\`
 - \`ghostpaw-codex belief merge <id> <id> --claim "Combined claim"\`
 - \`ghostpaw-codex review flags|status|log|trends|duplicates\`; use \`review status --by-prefix\` for active prefix counts and \`review duplicates --limit 20\` for immediate nearby pairs.
-- \`--json\` prints full results on every read command (including tools, describe, version and guides); \`GHOSTPAW_OUTPUT=json\` opts all commands into JSON; other values leave defaults unchanged; \`--quiet\` prints ids only.
+- \`--json\` prints full results on every read command (including tools, describe, version and guides); \`GHOSTPAW_OUTPUT=json\` opts all commands into JSON; other values leave defaults unchanged; \`--quiet\` preserves JSON and suppresses notices. Plain \`search -q\` prints ids. Add \`--claims\` for id | recall score | claim (200 characters).
 - \`ghostpaw-codex skill --list\` lists guides; \`ghostpaw-codex skill <guide>\` reads one.
 
 Search hits are in data.results. Multi-id show returns ordered data.beliefs and exits 3 for missing ids.

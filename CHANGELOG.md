@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `search --claims` prints the id, recall score and up to 200 characters of each claim in plain mode, including with `-q`.
+
+### Fixed
+
+- `--quiet` preserves JSON stdout with `--json` or `GHOSTPAW_OUTPUT=json`.
+- Belief import help lists required fields and accepted categories and sources. Indexed errors identify missing values and suggest alternatives for `prediction` and `external`.
+- Writes and migrations report read-only database files, WAL sidecars and directories with a permissions hint and exit code 1.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added

@@ -39,7 +39,7 @@ Search before adding with `search_codex` (CLI: `ghostpaw-codex search`): `ghostp
 - `ghostpaw-codex belief defer <id> --deferred-until +7d`
 - `ghostpaw-codex belief merge <id> <id> --claim "Combined claim"`
 - `ghostpaw-codex review flags|status|log|trends|duplicates`; use `review status --by-prefix` for active prefix counts and `review duplicates --limit 20` for immediate nearby pairs.
-- `--json` prints full results on every read command (including tools, describe, version and guides); `GHOSTPAW_OUTPUT=json` opts all commands into JSON; other values leave defaults unchanged; `--quiet` prints ids only.
+- `--json` prints full results on every read command (including tools, describe, version and guides); `GHOSTPAW_OUTPUT=json` opts all commands into JSON; other values leave defaults unchanged; `--quiet` preserves JSON and suppresses notices. Plain `search -q` prints ids. Add `--claims` for id | recall score | claim (200 characters).
 - `ghostpaw-codex skill --list` lists guides; `ghostpaw-codex skill <guide>` reads one.
 
 Search hits are in data.results. Multi-id show returns ordered data.beliefs and exits 3 for missing ids.
@@ -133,6 +133,7 @@ Read-only.
 
 | Parameter | Type | Required | Values / description |
 | --- | --- | --- | --- |
+| claims | boolean | no | Plain output: id \| recall score \| claim (200 characters). |
 | topic | string | no | Optional non-empty exact topic label. |
 | fts | boolean | no | Use raw FTS5 syntax; defaults to false. |
 | prefix | string | no | Case-insensitive claim prefix; query is required. |
@@ -264,7 +265,7 @@ Example: `ghostpaw-codex call dismiss_proximity '{"beliefA":1,"beliefB":2}'`
 
 ## import_beliefs (CLI: ghostpaw-codex belief import)
 
-Import a JSON array or JSON Lines of beliefs atomically; report indexed ids or errors. Dry runs roll back and return provisional ids.
+Import a JSON array or JSON Lines atomically. Each item requires claim, category and source. Valid categories: preference, fact, procedure, capability, custom. Valid sources: explicit, observed, distilled, inferred.
 
 Use when: Use for batch capture of existing beliefs.
 
@@ -275,7 +276,7 @@ Writes: writes_state.
 | Parameter | Type | Required | Values / description |
 | --- | --- | --- | --- |
 | items | array of any | no | Belief objects; each item is validated inside the batch. |
-| input | string | no | JSON array or JSON Lines text; CLI accepts @file or @- stdin. Valid sources: explicit, observed, distilled, inferred. |
+| input | string | no | JSON array or JSON Lines text; CLI accepts @file or @- stdin. Each item requires claim, category and source. Valid categories: preference, fact, procedure, capability, custom. Valid sources: explicit, observed, distilled, inferred. |
 | dryRun | boolean | no | Validate and roll back; ids are provisional. |
 
 Example: `ghostpaw-codex call import_beliefs '{"items":[{"claim":"Deploys go out on Tuesdays.","source":"explicit","category":"procedure","topic":"deploy"}]}'`

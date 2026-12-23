@@ -1,4 +1,13 @@
-import { closeSync, existsSync, mkdirSync, openSync, realpathSync, statSync } from 'node:fs';
+import {
+	accessSync,
+	closeSync,
+	constants,
+	existsSync,
+	mkdirSync,
+	openSync,
+	realpathSync,
+	statSync,
+} from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { CodexDb } from '../database.ts';
@@ -12,7 +21,39 @@ interface OpenOptions {
 	report?: ((before: number, after: number) => void) | undefined;
 }
 
-export async function openCodexDb(
+export async function openCodexDb(path: string, options: OpenOptions = {}): Promise<CodexDb> {
+	if (options.readOnly || path === ':memory:') return openDatabase(path, options);
+	// SQLite can replace an empty WAL before reporting a read-only error.
+	const blocked = [path, `${path}-wal`, `${path}-shm`, dirname(path)].filter((file) => {
+		try {
+			accessSync(file, constants.W_OK);
+			return false;
+		} catch (error) {
+			return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+		}
+	});
+	try {
+		return await openDatabase(path, options);
+	} catch (error) {
+		// SQLite extended result codes retain the primary code in the low byte.
+		const { errcode, code } = error as { errcode?: number; code?: string };
+		const primary = (errcode ?? 0) & 255;
+		if (
+			primary === 8 /* SQLITE_READONLY */ ||
+			(blocked.length &&
+				(primary === 14 /* SQLITE_CANTOPEN */ || code === 'EACCES' || code === 'EROFS'))
+		)
+			throw Object.assign(
+				new Error(
+					`Cannot write database: ${blocked.join(', ') || path} (read-only). Make the listed paths writable with chmod u+w.`,
+				),
+				{ exitCode: 1, code: 'read_only' },
+			);
+		throw error;
+	}
+}
+
+async function openDatabase(
 	path: string,
 	{ readOnly = false, stderr = process.stderr, report }: OpenOptions = {},
 ): Promise<CodexDb> {

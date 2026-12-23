@@ -279,7 +279,7 @@ initialize-based revisions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
 ## CLI
 
 ```text
-ghostpaw-codex search <query> [--limit N --min-score N --category C --source S]
+ghostpaw-codex search <query> [--claims] [--limit N --min-score N --category C --source S]
 ghostpaw-codex review <flags|status|log|trends> [--limit N --now N]
 ghostpaw-codex belief add <claim> --source S --category C [--certainty N --provenance P]
 ghostpaw-codex belief show <beliefId> [<beliefId>...]
@@ -294,9 +294,19 @@ ghostpaw-codex mcp|skill|tools|describe|call|completions|version|help
 `show` and `get` are aliases for `belief show`. With several ids, JSON
 returns ordered `data.beliefs` entries containing `{detail, lineage}` or
 `{id, error}`. Missing ids produce exit 3 and keep the other results.
-Search hits are in `data.results`. Use `belief import @path` for files.
-Valid sources are explicit, observed, distilled and inferred. Import failures
-report indexed rollback reasons.
+Search hits are in `data.results`. In plain output, `search -q` prints one id
+per line. With or without `-q`, `search --claims` prints `id | score | claim`
+using the relevance score (`recallScore`) to two decimal places and up to 200
+characters of the claim on one line. With `--json` or `GHOSTPAW_OUTPUT=json`,
+`--claims` leaves results unchanged and `-q` suppresses notices on stderr.
+
+Use `belief import @path` for JSON arrays or JSON Lines. Each item requires
+`claim`, `category` and `source`. Valid categories are `preference`, `fact`,
+`procedure`, `capability` and `custom`. Valid sources are `explicit`, `observed`,
+`distilled` and `inferred`. For a `prediction` category, consider `custom`.
+For an `external` source, consider `inferred` or use `observed` for first-hand
+observations. Both foreign values fail validation. Import errors identify
+the item index and roll back the batch.
 
 Belief additions include a nearest-belief hint when an active belief has similarity of at least 0.7; use it to confirm or merge related claims.
 
@@ -313,7 +323,7 @@ Flags append reason codes; the log shows `id  type  claim`. Add, show, correct a
 merge show aligned detail fields and nearby beliefs. Status and trends show
 aligned `key: value` lines. `--json` prints the full tool result and `--compact`
 removes JSON indentation. Legacy tool invocation keeps its JSON output.
-`--quiet` prints only result ids for search, review flags and log, and the affected
+In plain mode, `--quiet` prints only result ids for search, review flags and log, and the affected
 belief id for writes; status, trends and version print nothing.
 
 Use `help belief`, `belief --help` or `belief correct --help` for schema-derived
@@ -327,6 +337,13 @@ with no arguments, reads a JSON object; explicit flags override its fields.
 Database selection uses `--db`, `GHOSTPAW_CODEX_DB`, then `~/.ghostpaw/codex.db`.
 Opening the default database prints `using default db <path>` once on stderr.
 Suppress the notice with `--quiet` or `GHOSTPAW_QUIET=1`. Commands that do not open a database print no notice.
+If a write or `migrate` exits 1 with `read_only`, check the paths listed in
+the error. SQLite needs write access to the database, its existing `-wal` and
+`-shm` files and the containing directory. If you own these paths, restore
+write permission on the affected ones, for example
+`chmod u+w c.db c.db-wal c.db-shm`, then retry. Keep the sidecars in place
+because the WAL may contain committed changes.
+
 Top-level help shows the resolved path. Version output starts with
 `ghostpaw-codex` and identifies binary target, npm or library execution.
 

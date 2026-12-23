@@ -20,7 +20,7 @@ export function dismissProximityToolHandler(
 	db: CodexDb,
 	input: { beliefA: number; beliefB: number },
 ): DismissProximityToolResult {
-	const invalid = validateToolInput(dismissProximityTool.inputSchema, input);
+	const invalid = validateToolInput(dismissProximityToolSurface.inputSchema, input);
 	if (invalid) return invalid;
 	try {
 		const dismissal = write.dismissProximityPair(db, input.beliefA, input.beliefB);
@@ -37,10 +37,7 @@ export function dismissProximityToolHandler(
 	}
 }
 
-export const dismissProximityTool = defineCodexTool<
-	Parameters<typeof dismissProximityToolHandler>[1],
-	DismissProximityToolData
->({
+const metadata = {
 	name: dismissProximityToolName,
 	description:
 		'Record that two beliefs are not meaningfully related despite proximity detection. Uses exponential backoff — the pair will resurface less frequently with each dismissal.',
@@ -50,14 +47,9 @@ export const dismissProximityTool = defineCodexTool<
 		'Do not use this if the beliefs are genuinely related — instead use revise_belief to merge, correct, or forget one of them.',
 	sideEffects: 'writes_state',
 	readOnly: false,
-	supportsClarification: false,
-	targetKinds: ['dismissal'],
-	inputDescriptions: {
-		beliefA: 'First belief id in the pair.',
-		beliefB: 'Second belief id in the pair. Order does not matter — the pair is canonicalized.',
-	},
-	outputDescription:
-		'The dismissal record with current dismiss count and resurface-after timestamp showing when the pair will reappear in proximity results.',
+} as const;
+export const dismissProximityToolSurface = {
+	...metadata,
 	inputSchema: objectSchema(
 		{
 			beliefA: integerSchema('First belief id.'),
@@ -66,5 +58,22 @@ export const dismissProximityTool = defineCodexTool<
 		['beliefA', 'beliefB'],
 		'Dismiss a misleading proximity pair.',
 	),
+	handler: dismissProximityToolHandler,
+} as const;
+
+export const dismissProximityTool = defineCodexTool<
+	Parameters<typeof dismissProximityToolHandler>[1],
+	DismissProximityToolData
+>({
+	...metadata,
+	supportsClarification: false,
+	targetKinds: ['dismissal'],
+	inputDescriptions: {
+		beliefA: 'First belief id in the pair.',
+		beliefB: 'Second belief id in the pair. Order does not matter — the pair is canonicalized.',
+	},
+	outputDescription:
+		'The dismissal record with current dismiss count and resurface-after timestamp showing when the pair will reappear in proximity results.',
+	inputSchema: dismissProximityToolSurface.inputSchema,
 	handler: dismissProximityToolHandler,
 });

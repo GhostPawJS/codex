@@ -18,7 +18,7 @@ export function retireBeliefToolHandler(
 	db: CodexDb,
 	input: { beliefId: number },
 ): RetireBeliefToolResult {
-	const invalid = validateToolInput(retireBeliefTool.inputSchema, input);
+	const invalid = validateToolInput(retireBeliefToolSurface.inputSchema, input);
 	if (invalid) return invalid;
 	try {
 		const deletedIds = write.deleteBelief(db, input.beliefId);
@@ -43,10 +43,7 @@ export function retireBeliefToolHandler(
 	}
 }
 
-export const retireBeliefTool = defineCodexTool<
-	Parameters<typeof retireBeliefToolHandler>[1],
-	RetireBeliefToolData
->({
+const metadata = {
 	name: retireBeliefToolName,
 	description:
 		'WARNING: Hard-deletes the whole lineage (the belief and all its predecessors/successors) and cannot be undone. Use belief forget for soft removal that keeps lineage.',
@@ -56,6 +53,22 @@ export const retireBeliefTool = defineCodexTool<
 		'Do not use this for normal belief lifecycle — use revise_belief with the forget action to preserve the audit trail.',
 	sideEffects: 'writes_state',
 	readOnly: false,
+} as const;
+export const retireBeliefToolSurface = {
+	...metadata,
+	inputSchema: objectSchema(
+		{ beliefId: integerSchema('Belief id to delete.') },
+		['beliefId'],
+		'Permanently delete a belief and its lineage.',
+	),
+	handler: retireBeliefToolHandler,
+} as const;
+
+export const retireBeliefTool = defineCodexTool<
+	Parameters<typeof retireBeliefToolHandler>[1],
+	RetireBeliefToolData
+>({
+	...metadata,
 	supportsClarification: false,
 	targetKinds: ['belief'],
 	inputDescriptions: {
@@ -63,10 +76,6 @@ export const retireBeliefTool = defineCodexTool<
 	},
 	outputDescription:
 		'The list of belief ids that were deleted, including all predecessors and successors in the lineage.',
-	inputSchema: objectSchema(
-		{ beliefId: integerSchema('Belief id to delete.') },
-		['beliefId'],
-		'Permanently delete a belief and its lineage.',
-	),
+	inputSchema: retireBeliefToolSurface.inputSchema,
 	handler: retireBeliefToolHandler,
 });

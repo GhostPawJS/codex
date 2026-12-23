@@ -14,7 +14,7 @@ import { rememberBeliefToolName } from './tool_names.ts';
 import { inspectItemNext, proximityNext, searchNext } from './tool_next.ts';
 import { toBeliefRef } from './tool_ref.ts';
 import type { ToolNextStepHint, ToolResult } from './tool_types.ts';
-import { toolSuccess, toolWarning } from './tool_types.ts';
+import { toolNoOp, toolSuccess, toolWarning } from './tool_types.ts';
 import { validateToolInput } from './validate_tool_input.ts';
 
 export interface RememberBeliefToolData {
@@ -41,18 +41,16 @@ export function rememberBeliefToolHandler(
 	try {
 		const result = write.remember(db, input);
 		if (result.duplicate)
-			return {
-				...toolSuccess(
-					`Belief already exists: ${result.id}.`,
-					{ belief: result },
-					{
-						entities: [toBeliefRef(result)],
-						warnings: [toolWarning('duplicate', 'An active belief has the same normalized claim.')],
-					},
-				),
-				outcome: 'no_op',
-			};
+			return toolNoOp(
+				`Belief already exists: ${result.id}.`,
+				{ belief: result },
+				{
+					entities: [toBeliefRef(result)],
+					warnings: [toolWarning('duplicate', 'An active belief has the same normalized claim.')],
+				},
+			);
 		const match = result.proximity[0];
+		const nearby = `${result.proximity.length} nearby belief${result.proximity.length === 1 ? '' : 's'}`;
 		const nearest = match
 			? { id: match.id, claim: match.claim, similarity: match.similarity }
 			: undefined;
@@ -61,23 +59,20 @@ export function rememberBeliefToolHandler(
 		const warnings = [];
 		if (result.proximity.length > 0) {
 			warnings.push(
-				toolWarning(
-					'partial_match',
-					`${result.proximity.length} nearby belief${result.proximity.length === 1 ? '' : 's'} detected — review for possible duplicates.`,
-				),
+				toolWarning('partial_match', `${nearby} detected — review for possible duplicates.`),
 			);
 			next.push(...proximityNext(result, 3));
 		}
 		next.push(searchNext(result.claim, 'Search for related beliefs to check for overlap.'));
 		return toolSuccess(
 			result.proximity.length > 0
-				? `Captured belief "${result.claim}". ${result.proximity.length} nearby belief${result.proximity.length === 1 ? '' : 's'} found — check for duplicates.`
+				? `Captured belief "${result.claim}". ${nearby} found — check for duplicates.`
 				: `Captured belief "${result.claim}".`,
 			{ belief: result, ...(nearest ? { nearest } : {}) },
 			{
 				entities,
 				next,
-				warnings: warnings.length > 0 ? warnings : undefined,
+				warnings,
 			},
 		);
 	} catch (error) {
