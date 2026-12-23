@@ -1,0 +1,3 @@
+(dirs core native js bin vendor test)
+
+(data_only_dirs node_modules)

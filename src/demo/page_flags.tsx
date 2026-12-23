@@ -1,6 +1,5 @@
+import { read, write } from '@ghostpaw/codex';
 import { useMemo } from 'preact/hooks';
-import * as read from '../read.ts';
-import * as write from '../write.ts';
 import { useCodex } from './context.ts';
 import { percent } from './format.ts';
 import { BeliefActions, BeliefCard, EmptyState, Panel } from './ui/index.ts';

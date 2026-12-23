@@ -1,0 +1,82 @@
+(* The native connection, used in ways that would crash C code. *)
+
+open Codex
+
+let refused run = match run () with _ -> "" | exception error -> Fault.message error
+
+let%test_unit "a closed connection refuses everything" =
+  let db = Sample.fresh () in
+  Db.close db;
+  let is_closed name run = Hunt.Unit.check name (refused run = "database is not open") in
+  is_closed "close" (fun () -> Db.close db);
+  is_closed "exec" (fun () -> Db.exec db "SELECT 1");
+  is_closed "check" (fun () -> Db.check db "SELECT 1");
+  is_closed "run" (fun () -> Db.run db "SELECT 1" []);
+  is_closed "transaction" (fun () -> Db.transaction db ignore);
+  is_closed "search" (fun () -> ignore (Recall.search db "tea" Recall.defaults ~now:Sample.start))
+
+let%test_unit "a connection cannot be closed while its rows are read" =
+  Sample.with_db (fun db ->
+      Sample.add_all db [ "tea"; "coffee" ];
+      let seen = ref 0 in
+      let message =
+        refused (fun () ->
+            Db.iter db "SELECT id FROM beliefs" [] (fun _ ->
+                incr seen;
+                Db.close db))
+      in
+      Hunt.Unit.check "refused" (message = "database is in use" && !seen = 1);
+      Hunt.Unit.check "still open" (Sample.count db "(SELECT COUNT(*) FROM beliefs)" = 2))
+
+let%test_unit "a query may run inside itself" =
+  Sample.with_db (fun db ->
+      Sample.add_all db [ "tea"; "coffee"; "water" ];
+      let ids () = Db.all db "SELECT id FROM beliefs ORDER BY id" [] (fun row -> Db.int row 0) in
+      let nested =
+        Db.all db "SELECT id FROM beliefs ORDER BY id" [] (fun row -> (Db.int row 0, ids ()))
+      in
+      Hunt.Unit.check "all" (nested = List.map (fun id -> (id, [ 1; 2; 3 ])) [ 1; 2; 3 ]))
+
+let%test "integers beyond OCaml's saturate" =
+  Sample.with_db (fun db ->
+      Sample.count db "9223372036854775807" = max_int
+      && Sample.count db "-9223372036854775807" = min_int)
+
+let%test_unit "an import stops at a full database and leaves nothing behind" =
+  Sample.with_db (fun db ->
+      Sample.add_all db [ "tea" ];
+      let pages = Sample.count db "(SELECT page_count FROM pragma_page_count)" in
+      Db.exec db (Printf.sprintf "PRAGMA max_page_count=%d" (pages + 5));
+      let decode index : Remember.input =
+        {
+          claim = Printf.sprintf "claim number %d" index;
+          source = Explicit;
+          category = Fact;
+          certainty = None;
+          provenance = None;
+          topic = None;
+          allow_duplicate = false;
+        }
+      in
+      let message = refused (fun () -> Import.run db (List.init 500 Fun.id) ~decode ~dry_run:false ~now:Sample.start) in
+      Hunt.Unit.check message (Text.contains message "full");
+      Hunt.Unit.check "one belief" (Sample.count db "(SELECT COUNT(*) FROM beliefs)" = 1))
+
+let%test_unit "a damaged search index is an error, not an empty result" =
+  Sample.with_db (fun db ->
+      Sample.add_all db [ "tea is hot"; "coffee is black" ];
+      Db.exec db "UPDATE beliefs_fts_data SET block = x'0011' WHERE id > 10";
+      let message = refused (fun () -> Recall.search db "tea" Recall.defaults ~now:Sample.start) in
+      Hunt.Unit.check message (Text.contains message "corruption"))
+
+let plan db sql =
+  Db.all db ("EXPLAIN QUERY PLAN " ^ sql) [] (fun row -> Db.text row 3) |> String.concat "; "
+
+let%test_unit "what is rare is found through an index" =
+  Sample.with_db (fun db ->
+      let uses index sql =
+        let plan = plan db sql in
+        Hunt.Unit.check plan (Text.contains plan index)
+      in
+      uses "beliefs_foreign_idx" Recall.sql_foreign_entities;
+      uses "beliefs_active_idx" ("SELECT id, superseded_by, certainty FROM beliefs WHERE " ^ Review.is_rarely_superseded))

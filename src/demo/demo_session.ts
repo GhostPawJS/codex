@@ -1,12 +1,8 @@
-import type { CodexDb } from '../database.ts';
-import {
-	confirmBelief,
-	correctBelief,
-	deferBelief,
-	dismissProximityPair,
-	forgetBelief,
-	remember,
-} from '../write.ts';
+import type { CodexDb } from '@ghostpaw/codex';
+import { write } from '@ghostpaw/codex';
+
+const { confirmBelief, correctBelief, deferBelief, dismissProximityPair, forgetBelief, remember } =
+	write;
 
 const DAY = 86_400_000;
 

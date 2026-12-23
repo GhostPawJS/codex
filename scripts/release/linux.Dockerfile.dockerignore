@@ -1,0 +1,8 @@
+*
+!dune-project
+!dune-workspace
+!dune
+!vendor
+!core
+!native
+!bin

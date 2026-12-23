@@ -1,7 +1,6 @@
+import type { CodexDb } from '@ghostpaw/codex';
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
-
-import type { CodexDb } from '../database.ts';
 
 export interface ToastItem {
 	id: number;

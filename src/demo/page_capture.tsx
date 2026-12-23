@@ -1,16 +1,19 @@
+import type { BeliefCategory, BeliefSource } from '@ghostpaw/codex';
+import { read, write } from '@ghostpaw/codex';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import {
-	BELIEF_CATEGORIES,
-	BELIEF_SOURCES,
-	type BeliefCategory,
-	type BeliefSource,
-} from '../beliefs/types.ts';
-import * as read from '../read.ts';
-import * as write from '../write.ts';
 import { useCodex } from './context.ts';
 import { suggestCategory } from './format.ts';
 import { navigate } from './router.ts';
 import { Badge, BeliefCard, CertaintyBar, Panel, PillSelector } from './ui/index.ts';
+
+const BELIEF_SOURCES: BeliefSource[] = ['explicit', 'observed', 'distilled', 'inferred'];
+const BELIEF_CATEGORIES: BeliefCategory[] = [
+	'preference',
+	'fact',
+	'procedure',
+	'capability',
+	'custom',
+];
 
 export function PageCapture() {
 	const { db, revision, mutate, toast } = useCodex();

@@ -1,6 +1,6 @@
 # Installing ghostpaw-codex as an MCP server
 
-ghostpaw-codex is a single self-contained binary with Node bundled. It stores
+ghostpaw-codex is a single self-contained binary. It stores
 beliefs in one SQLite file and serves MCP over stdio with `ghostpaw-codex mcp`.
 It needs no API keys or accounts.
 
@@ -39,7 +39,8 @@ curl -fsSL https://raw.githubusercontent.com/GhostPawJS/codex/main/install.sh | 
 On Windows, set `$env:GHOSTPAW_VERSION = '0.6.0'` in the same PowerShell
 session before the `irm` line.
 
-The Linux binaries need glibc 2.28 or newer. On Alpine, other musl systems or
+The Linux binaries after 0.8.0 are static and run on any distribution, Alpine
+included; up to 0.8.0 they need glibc. Local times need the `tzdata` package. On
 an unsupported CPU, a person can run `npx -y @ghostpaw/codex mcp` (Node 24+) as
 the command instead. That fallback is meant for people on those systems.
 Automated installs use the binary.
@@ -186,9 +187,9 @@ prints the JSON result directly; it does not test MCP stdio or Cline:
 
 The result has `"ok": true` and `"summary": "Found 1 belief."`.
 
-In Cline, the server shows seven tools (`search_codex`, `review_codex`,
+In Cline, the server shows eight tools (`search_codex`, `review_codex`,
 `inspect_codex_item`, `remember_belief`, `revise_belief`, `retire_belief`,
-`dismiss_proximity`). Ask: "Use search_codex to find what you know about the
+`dismiss_proximity`, `import_beliefs`). Ask: "Use search_codex to find what you know about the
 staging deploy." The result lists the belief added above.
 
 

@@ -1,4 +1,4 @@
-import type { BeliefCategory } from '../beliefs/types.ts';
+import type { BeliefCategory } from '@ghostpaw/codex';
 
 const MINUTE = 60_000;
 const HOUR = 3_600_000;

@@ -17,7 +17,7 @@ Codex stores what an agent believes as claims with a source, a certainty,
 evidence counts, decay and an honest revision history. Agents search before
 they remember, confirm or correct instead of appending, and see which beliefs
 are stale, fading or weakly evidenced. It runs as a TypeScript library, an MCP
-server, a CLI and an Agent Skill, all generated from the same seven tools.
+server, a CLI and an Agent Skill, all generated from the same eight tools.
 
 Website: [codex.ghostpaw.dev](https://codex.ghostpaw.dev/)
 
@@ -80,7 +80,7 @@ $ ghostpaw-codex --version --json
 {"name":"ghostpaw-codex","version":"0.6.0","variant":"binary","target":"linux-x64"}
 ```
 
-`variant` is `binary`, `npm` or `library`; `target` is `null` outside the release binary.
+`variant` is `binary` or `npm`; `target` is `null` outside the release binary.
 
 A session with the 0.5.2 linux-x64 binary against a small database of five beliefs:
 
@@ -138,20 +138,16 @@ Set `GHOSTPAW_VERIFY=attestation` for attestation verification in `install.sh`.
 Binaries are unsigned; macOS binaries carry an ad-hoc signature. For a browser
 download on macOS, remove quarantine with
 `xattr -d com.apple.quarantine /path/to/ghostpaw-codex`.
-Linux binaries require glibc 2.28+; use npx on Alpine.
+Linux binaries after 0.8.0 are fully static and run on any distribution, Alpine
+included; up to 0.8.0 they need glibc 2.28+. For a `TZ` other than UTC they need
+the zone files of the system (`apk add tzdata`, `apt-get install tzdata`). macOS binaries link only the system
+library and need macOS 13 or later.
 See the [binary build workflow](.github/workflows/release-binaries.yml).
 
-Approximate sizes for 0.5.2 (Node 26.12.1 inside each binary):
+The Linux and macOS binaries are native code with SQLite built in, about 4 MB
+each. The Windows binary embeds Node.js and is about 105 MB.
 
-| Target | Archive | Binary |
-|---|---|---|
-| linux-x64 | 41.7 MB tar.gz | 117.4 MB |
-| linux-arm64 | 41.2 MB tar.gz | 115.2 MB |
-| darwin-arm64 | 44.8 MB tar.gz | 146.7 MB |
-| darwin-x64 | 46.4 MB tar.gz | 149.5 MB |
-| windows-x64 | 38.4 MB zip | 105.6 MB |
-
-The npm package is about 920 KB unpacked and needs Node 24+. Every release is
+The npm package is about 1.1 MB unpacked and needs Node 24+. Every release is
 installed and run on ubuntu-24.04, macos-15 and windows-2025 by the
 [install check](.github/workflows/install-check.yml).
 
@@ -328,7 +324,7 @@ Database selection uses `--db`, `GHOSTPAW_CODEX_DB`, then `~/.ghostpaw/codex.db`
 Opening the default database prints `using default db <path>` once on stderr.
 Suppress the notice with `--quiet` or `GHOSTPAW_QUIET=1`. Commands that do not open a database print no notice.
 Top-level help shows the resolved path. Version output starts with
-`ghostpaw-codex` and identifies binary target, npm or library execution.
+`ghostpaw-codex` and identifies the binary target or npm execution.
 
 `ghostpaw-codex skill` prints the full skill reference. Use
 `ghostpaw-codex skill --list` to list workflow guides and
@@ -339,8 +335,8 @@ shows these forms; unknown guide names include a suggestion.
 |---|---|
 | 0 | Success, including no_op |
 | 1 | Tool error |
-| 2 | Usage or schema error |
-| 3 | Clarification needed or not found |
+| 2 | Usage or schema error, clarification needed |
+| 3 | Not found |
 | 4 | Conflict or version mismatch |
 | 70 | Internal error |
 
@@ -470,6 +466,7 @@ No server, no API key, no network.
 | `revise_belief` | Confirm, correct, forget, defer or merge |
 | `retire_belief` | Hard-delete for privacy or cleanup |
 | `dismiss_proximity` | Mark two nearby beliefs as intentionally distinct |
+| `import_beliefs` | Import many beliefs at once, all or none |
 
 Results are structured (`outcome: success | no_op | needs_clarification |
 error`) with entities, next-step hints and recovery advice. The MCP server,
@@ -478,21 +475,33 @@ CLI, SKILL.md and plugin manifests are generated from this registry
 
 ## Performance
 
-Measured with `npm run bench` on Node 24.14.0, Linux, Intel Xeon (shared
-cloud vCPU), 10,000 beliefs in a file-backed database:
+CPU time per call (median) with 10,000 beliefs in a file, npm package on Node
+24.14.0 and an Apple M5 that was busy with other work. Release 0.8.0 ran in turns
+with it in the same process:
 
-| Operation | p50 | p95 |
+| Operation | Now | 0.8.0 |
 |---|---:|---:|
-| `search_codex` (tool) | 3.6 ms | 5.0 ms |
-| MCP `tools/call` search, stdio framing included | 3.8 ms | 4.2 ms |
-| `read.recall` | 3.7 ms | 4.8 ms |
-| `inspect_codex_item` | 3.5 ms | 3.8 ms |
-| `write.remember` (includes proximity scan) | 4.5 ms | 5.6 ms |
-| `review_codex` | 11.7 ms | 13.2 ms |
+| `read.recall` | 11 ms | 105 ms |
+| `search_codex` (tool) | 12 ms | 130 ms |
+| MCP `tools/call` search | 12 ms | 116 ms |
+| Search that matches nothing, typos included | 43 ms | 329 ms |
+| `inspect_codex_item` | 2.6 ms | 6.9 ms |
+| `write.remember` (includes proximity scan) | 2.2 ms | 12 ms |
+| `write.correctBelief` | 2.5 ms | 31 ms |
+| `review_codex` status | 22 ms | 32 ms |
+| `read.listFlags` | 40 ms | 89 ms |
 
-Cold start (process spawn to first response, median): `--version` 26 ms,
-MCP `server/discover` 24 ms, first search against the 10,000-belief file
-53 ms. Seeding 10,000 beliefs takes 2.2 s on disk.
+From process start to exit, wall clock on the same busy machine, where an empty
+`node` takes about 60 ms:
+
+| Command | Native binary | npm package | 0.8.0 (npm) |
+|---|---:|---:|---:|
+| `--version` | 9 ms | 94 ms | 91 ms |
+| First search among 10,000 beliefs | 26 ms | 127 ms | 362 ms |
+| The same with a typo | 35 ms | 163 ms | 787 ms |
+
+`node test/parity/speed.mjs <dist> <other dist>` compares two builds this way;
+`npm run bench` times one.
 
 Gzip sizes and cold-start medians are budgeted in `budgets.json` and enforced
 by `npm run check`.
@@ -528,23 +537,28 @@ ESM and CommonJS, with type declarations for both.
 |---|---|
 | [HUMAN.md](docs/HUMAN.md) | Developers using the `read` / `write` API |
 | [LLM.md](docs/LLM.md) | Agent builders wiring `soul`, `tools` and `skills` |
-| [docs/README.md](docs/README.md) | Architecture: model, invariants, scoring, source layout |
+| [docs/README.md](docs/README.md) | Concepts, manuals and the rules they rest on |
+| [AGENTS.md](AGENTS.md) | Source layout, build and rules for contributors |
 | [docs/entities/](docs/entities/) | Per-entity manuals with exact public API listings |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ## Development
 
+The engine is OCaml, so building needs [opam](https://opam.ocaml.org) with OCaml
+5.4 besides Node. [AGENTS.md](AGENTS.md) names the packages and explains the
+layout.
+
 ```bash
 npm install
-npm run check   # types, lint, zero-deps, tests, build, surfaces, size, API, consumer, startup, ratchet
+npm run check   # both builds, types, lint, all tests, zero-deps, surfaces, size, API, consumer, startup
 npm run bench   # hot-path benchmarks at 10,000 beliefs
 npm run surfaces  # regenerate SKILL.md, plugin manifests, server.json, mcpb manifest
 ```
 
-`npm run check` is the single gate, locally and in CI. Size budgets
-(`budgets.json`) and the public API snapshot (`api-surface.json`) can only
-grow with an explicit approval tag in the commit message. The repo is pinned
-to Node 24.14.0 via `.nvmrc`.
+`npm run check` is the single gate, locally and in CI. It fails
+when a bundle outgrows `budgets.json` or the public API differs from
+`api-surface.json`; `npm run budgets:update` rewrites both, and the diff shows
+what changed. The repo is pinned to Node 24.14.0 via `.nvmrc`.
 
 ### Support
 

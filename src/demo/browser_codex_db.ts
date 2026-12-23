@@ -1,4 +1,4 @@
-import type { CodexDb, CodexRunResult, CodexStatement } from '../database.ts';
+import type { CodexDb, CodexRunResult, CodexStatement } from '../../types/database.ts';
 
 import { loadSqlJs, type SqlJsDatabase } from './load_sqljs.ts';
 

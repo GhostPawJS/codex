@@ -1,0 +1,10 @@
+(lang dune 3.20)
+(using melange 1.0)
+(name ghostpaw-codex)
+(license MIT)
+(source (github GhostPawJS/codex))
+(package
+ (name ghostpaw-codex)
+ (synopsis "Local belief and memory engine")
+ (description "Belief capture, hybrid recall and honest revision on SQLite, as a library, a CLI and an MCP server.")
+ (depends (ocaml (>= 5.4)) dune (melange :with-dev-setup) (hunt :with-test)))

@@ -1,0 +1,18 @@
+; The shared core, compiled to JavaScript against this directory's platform modules.
+
+(copy_files# ../core/*.ml)
+
+(library
+ (name codex_js)
+ (modes melange)
+ (preprocess
+  (pps melange.ppx)))
+
+(melange.emit
+ (target dist)
+ (alias npm)
+ (emit_stdlib true)
+ (modules)
+ (libraries codex_js)
+ (module_systems
+  (esm js)))

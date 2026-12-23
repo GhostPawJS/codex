@@ -103,7 +103,7 @@ the public direct surface into a smaller set of intent-shaped tools with:
 - structured machine-readable outcomes
 - clarification paths for ambiguous input
 
-The current `tools` namespace exports exactly these 7 tools:
+The current `tools` namespace exports exactly these 8 tools:
 
 - `search_codex` — find beliefs by natural-language query with ranked recall
 - `review_codex` — load a maintenance surface: flags, status, log, or trends
@@ -112,11 +112,12 @@ The current `tools` namespace exports exactly these 7 tools:
 - `revise_belief` — revise an existing belief: confirm, correct, merge, forget, or defer
 - `retire_belief` — permanently delete a belief and its lineage chain
 - `dismiss_proximity` — suppress a false-positive proximity pair with exponential backoff
+- `import_beliefs` — import many beliefs at once, all or none
 
 These tools are intentionally shaped around user intent rather than raw storage
 operations. Read tools (`search_codex`, `review_codex`, `inspect_codex_item`)
 have no side effects. Write tools (`remember_belief`, `revise_belief`,
-`retire_belief`, `dismiss_proximity`) mutate state and document what changed.
+`retire_belief`, `dismiss_proximity`, `import_beliefs`) mutate state and document what changed.
 
 ### Tool definition shape
 
@@ -341,7 +342,7 @@ and `skill <guide>` prints the same content as the packaged reference file.
 `skill --help` describes the forms; unknown guides include a suggestion.
 Top-level help shows the resolved database path. Selection uses `--db <path>`,
 `GHOSTPAW_CODEX_DB`, then `~/.ghostpaw/codex.db`. Version output uses
-`ghostpaw-codex <version> (binary, <target>)`, `(npm)` or `(library)`.
+`ghostpaw-codex <version> (binary, <target>)` or `(npm)`.
 
 Reads (search, show, review and read-only MCP tools) open the database
 read-only and never create, initialize or migrate it. A missing database exits 3

@@ -1,0 +1,50 @@
+; The shared core, compiled against this directory's platform modules.
+
+(copy_files# ../core/*.ml)
+
+(copy_files# ../vendor/sqlite/sqlite3.{c,h})
+
+(rule
+ (targets target.ml)
+ (action
+  (with-stdout-to
+   target.ml
+   (run ocaml %{dep:gen/target.ml} %{system} %{architecture}))))
+
+(library
+ (name codex)
+ (modes native)
+ (public_name ghostpaw-codex)
+ (ocamlopt_flags
+  (:standard -O3 -unsafe -inline 200))
+ (foreign_stubs
+  (language c)
+  (names codex_db codex_host)
+  (flags
+   (:standard -O3 -Wall)))
+ (foreign_stubs
+  (language c)
+  (names codex_math)
+  (flags
+   (:standard -O2 -ffp-contract=on)))
+ (foreign_stubs
+  (language c)
+  (names sqlite3)
+  (flags
+   (-O2
+    -w
+    -DSQLITE_ENABLE_FTS5
+    -DSQLITE_THREADSAFE=2
+    -DSQLITE_DQS=0
+    -DSQLITE_DEFAULT_FOREIGN_KEYS=1
+    -DSQLITE_DEFAULT_MEMSTATUS=0
+    -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=2
+    -DSQLITE_LIKE_DOESNT_MATCH_BLOBS
+    -DSQLITE_MAX_EXPR_DEPTH=0
+    -DSQLITE_OMIT_AUTOINIT
+    -DSQLITE_OMIT_DEPRECATED
+    -DSQLITE_OMIT_LOAD_EXTENSION
+    -DSQLITE_OMIT_SHARED_CACHE
+    -DSQLITE_USE_ALLOCA
+    -DHAVE_USLEEP
+    -DHAVE_LOCALTIME_R))))

@@ -1,5 +1,5 @@
+import { read } from '@ghostpaw/codex';
 import { useMemo } from 'preact/hooks';
-import * as read from '../read.ts';
 import { useCodex } from './context.ts';
 import { percent } from './format.ts';
 import { navigate } from './router.ts';

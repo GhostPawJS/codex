@@ -1,0 +1,12 @@
+; The engine against obvious reference versions of itself, and the real binary against the world.
+
+(library
+ (name codex_hunt)
+ (libraries ghostpaw-codex hunt)
+ (inline_tests
+  (deps
+   ../../bin/main.exe
+   (env_var HUNT_SEED)
+   (env_var HUNT_COUNT)))
+ (preprocess
+  (pps hunt.ppx)))

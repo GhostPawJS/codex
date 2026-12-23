@@ -20,37 +20,50 @@ read.recall(db, 'when do we deploy');
 The library caller owns the database connection. The MCP server and CLI open
 `--db <path>`, `GHOSTPAW_CODEX_DB` or `~/.ghostpaw/codex.db` with busy_timeout=5000. Reads open read-only. Writes and `migrate` use WAL. MCP: `npx -y @ghostpaw/codex mcp`.
 
-Tools live in `src/tools/` and are exported through `tools`
+Tools live in `core/tools.ml` and are exported through `tools`
 (`tools.codexTools`, synchronous `handler(db, input)`). Results have
 `{ ok, outcome, summary, entities, next?, data | error }`.
 
 ## Layout
 
-- `src/beliefs/`, `src/dismissals/`, `src/lib/`: domain model and SQLite storage.
-- `src/read.ts`, `src/write.ts`: public read and write namespaces.
-- `src/tools/`, `src/skills/`, `src/soul.ts`: tool registry, workflow skills, prompt foundation.
-- `src/surfaces/`: library-agnostic MCP server, stdio transport, CLI, SKILL.md and manifest renderers.
-- `src/surface/`: codex bindings for those surfaces; `src/mcp.ts`, `src/cli.ts`, `src/mcp_server_bin.ts` are entries.
+The engine is written once in OCaml and built twice: natively for the binary
+and with Melange for the npm package.
+
+- `core/`: all behavior and no platform code: storage and domain model (`schema`, `store`, `belief`, `remember`, `revise`, `recall`, `proximity`, `review`), tools (`tool`, `tools`, `guides`), surfaces (`cli`, `manual`, `mcp`, `skill`).
+- `native/`, `js/`: the platform modules `core/` relies on (`Db`, `Text`, `Num`, `Json`, `Zone`, `Vec`, `Host`, …), same names and interfaces on both sides. `native/` binds the SQLite in `vendor/sqlite/`; `js/` binds `node:sqlite` and adds the JavaScript API in `js/entry/`.
+- `bin/`: the native command line. The OCaml library is `ghostpaw-codex`.
+- `types/`: TypeScript declarations of the npm package.
+- `native/unicode_data.ml` is generated from Node's Unicode tables by `scripts/unicode/generate.mjs`.
+- `scripts/npm/`: npm bundle; `scripts/release/`: Linux and macOS binaries; `scripts/sea/`: Windows binary, smoke test, startup benchmark.
 - `scripts/surfaces/`: generator for `SKILL.md`, `skills/codex/`, `plugin.json`, `mcp.json`, `.claude-plugin/`, `server.json`, `mcpb/manifest.json`. Never edit those outputs by hand; run `npm run surfaces`.
-- `scripts/guard/`: size, API, consumer, startup and ratchet guards; `scripts/bench/`: benchmarks.
+- `scripts/guard/`: size, API, consumer and startup guards; `scripts/bench/`: benchmarks.
 - `docs/`: detailed usage documentation.
 
 ## Contribute
 
-Use Node 24. `npm run check` is the single gate: types, lint, tests, build,
+Use Node 24 and opam with OCaml 5.4 (`opam install dune melange.6.0.1-54`,
+and hunt at the commit named in `.github/actions/ocaml/action.yml`).
+`npm run check` is the single gate: build, types, lint, tests on both builds,
 zero runtime dependencies (`npm run check:deps`), generated-surface drift,
 gzip size budgets (`budgets.json`), the public API snapshot
-(`api-surface.json`), a packed-tarball consumer install, cold-start budgets
-and the ratchet.
-Use node:test and node:assert, with *.test.ts next to source.
+(`api-surface.json`), a packed-tarball consumer install and cold-start budgets.
+Use node:test and node:assert, with *.test.ts in `test/`. `npm run test:native`
+runs the command-line tests against the native binary. `npm run test:hunt` runs
+the OCaml suites in `test/hunt/`: properties that compare the engine with plain
+reference versions, a model of all writes, cost limits, several domains, and the
+native binary under crashes and crowds. A failing property prints its seed;
+`HUNT_SEED` repeats it and `HUNT_COUNT` runs more cases. `test/surface/recorded_cli.json` and
+`test/recorded_library.json` hold complete answers of release 0.8.0; the files
+next to them replay those and say how to record. `test/parity/` compares
+two builds, for example this one and a published release, on the same input.
+Both builds must print and store the same bytes.
 Assert real behavior; preserve existing assertions and coverage.
 
 The package has zero runtime dependencies. Do not add runtime dependencies.
 Keep exported APIs, tool names and fields, CLI flags, MCP behavior and
 database schemas compatible. Make additive changes only.
-Budgets and the API snapshot may only grow with `[budget-increase-approved]`
-or `[api-change-approved]` in the commit message; guard, workflow and lint
-config changes need `[guardrails-change-approved]`.
+Update budgets and the API snapshot (`npm run budgets:update`) only on purpose,
+and say why in the commit message.
 Record changes under Unreleased in CHANGELOG.md in neutral maintainer prose.
 
 Release with `npm run release:patch` or `npm run release:minor`; the tag

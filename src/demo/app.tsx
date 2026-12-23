@@ -1,7 +1,5 @@
+import { type CodexDb, initCodexTables, read } from '@ghostpaw/codex';
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
-import type { CodexDb } from '../database.ts';
-import { initCodexTables } from '../init_codex_tables.ts';
-import * as read from '../read.ts';
 import { openBrowserCodexDb } from './browser_codex_db.ts';
 import { CodexContext, type CodexContextValue } from './context.ts';
 import { seedDemoSession } from './demo_session.ts';

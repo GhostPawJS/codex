@@ -1,21 +1,26 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderWorkflowGuide } from '../../src/surface/render_workflow_guide.ts';
-import { renderManifests, renderMcpbManifest } from '../../src/surfaces/manifests.ts';
-import { renderSkillMarkdown } from '../../src/surfaces/skill_markdown.ts';
 import { config, mcpbSpec } from './config.mjs';
+import { renderManifests, renderMcpbManifest } from './manifests.ts';
+
+/** Renders through the built command line, the only owner of these documents. */
+const skill = (...args) =>
+	execFileSync(process.execPath, ['dist/cli.js', 'skill', ...args], {
+		cwd: fileURLToPath(new URL('../../', import.meta.url)),
+		encoding: 'utf8',
+		env: { ...process.env, GHOSTPAW_OUTPUT: 'text' },
+	});
+const document = skill();
 
 const manifests = renderManifests(config.manifest);
 const files = new Map([
-	[
-		'SKILL.md',
-		renderSkillMarkdown(config.skill, { referencesBase: `skills/${config.slug}/references` }),
-	],
-	[`skills/${config.slug}/SKILL.md`, renderSkillMarkdown(config.skill)],
-	...config.workflows.map((skill) => [
-		`skills/${config.slug}/references/${skill.name}.md`,
-		renderWorkflowGuide(skill),
+	['SKILL.md', document],
+	[`skills/${config.slug}/SKILL.md`, document],
+	...config.workflows.map(({ name }) => [
+		`skills/${config.slug}/references/${name}.md`,
+		skill(name),
 	]),
 	...Object.entries({
 		'mcpb/manifest.json': renderMcpbManifest(mcpbSpec),

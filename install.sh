@@ -59,14 +59,17 @@ if [ -n "$TARGET" ] && [ "$TARGET" != "$DETECTED" ]; then
 		die "this machine is $DETECTED; use the $DETECTED install line"
 	fi
 fi
-if [ "$OS" = linux ] && [ -e /etc/alpine-release ]; then
-	die "Alpine/musl is not supported: the binary needs glibc 2.28+. Use 'npx @ghostpaw/$LIB' instead."
-fi
 
 if [ -z "$VERSION" ]; then
 	URL=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")
 	VERSION="${URL##*/v}"
 	if [ -z "$VERSION" ] || [ "$VERSION" = "$URL" ]; then die "could not find the latest release"; fi
+fi
+# The Linux binaries up to 0.8.0 embed Node.js and need glibc; later ones are static.
+if [ "$OS" = linux ] && [ -e /etc/alpine-release ]; then
+	case "$VERSION" in
+	0.[0-7].* | 0.8.0) die "$VERSION needs glibc 2.28+, which Alpine lacks. Use 'npx @ghostpaw/$LIB' instead." ;;
+	esac
 fi
 ASSET="$BIN-$VERSION-$OS-$ARCH.tar.gz"
 BASE="${GHOSTPAW_BASE_URL:-https://github.com/$REPO/releases/download/v$VERSION}"
@@ -94,10 +97,15 @@ if [ "${GHOSTPAW_VERIFY:-}" = attestation ]; then
 fi
 
 tar -xzf "$TMP/$ASSET" -C "$TMP" "$BIN"
+chmod 755 "$TMP/$BIN"
 mkdir -p "$DIR"
-mv "$TMP/$BIN" "$DIR/$BIN"
-chmod 755 "$DIR/$BIN"
-say "Installed $DIR/$BIN $("$DIR/$BIN" --version)"
+# Tried next to its destination, as programs may be forbidden to run from the temporary folder.
+NEW="$DIR/.$BIN.$$"
+trap 'rm -rf "$TMP" "$NEW"' EXIT INT TERM
+mv "$TMP/$BIN" "$NEW"
+RUNS=$("$NEW" --version) || die "the binary does not run on this system; nothing was installed"
+mv -f "$NEW" "$DIR/$BIN"
+say "Installed $DIR/$BIN $RUNS"
 case ":$PATH:" in
 *":$DIR:"*) ;;
 *) say "Add $DIR to your PATH to run $BIN" ;;

@@ -1,0 +1,15 @@
+(executable
+ (name main)
+ (public_name ghostpaw-codex)
+ (ocamlopt_flags
+  (:standard -O3))
+ (link_flags
+  (:include link_flags.sexp))
+ (libraries ghostpaw-codex))
+
+; Linux releases link statically (build them on musl).
+
+(rule
+ (with-stdout-to
+  link_flags.sexp
+  (run ocaml %{dep:link_flags.ml} %{system} %{profile})))

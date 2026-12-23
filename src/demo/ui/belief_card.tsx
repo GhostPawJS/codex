@@ -1,4 +1,4 @@
-import type { BeliefRecord, FlagReasonCode, StrengthTier } from '../../beliefs/types.ts';
+import type { BeliefRecord, FlagReasonCode, StrengthTier } from '@ghostpaw/codex';
 import { relativeTime } from '../format.ts';
 import { navigate } from '../router.ts';
 import { Badge, EvidenceBadge } from './badge.tsx';

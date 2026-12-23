@@ -1,0 +1,22 @@
+name: OCaml toolchain
+description: OCaml, dune and, for the npm package, melange
+inputs:
+  packages:
+    description: opam packages to install
+    default: dune melange.6.0.1-54
+  hunt:
+    description: Whether to install hunt, which the OCaml test suites use
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: ocaml/setup-ocaml@v3
+      with:
+        ocaml-compiler: "5.4.1"
+        dune-cache: true
+    - run: opam install --yes ${{ inputs.packages }}
+      shell: bash
+    # Until hunt is on opam it comes from its repository, at a fixed commit.
+    - if: inputs.hunt == 'true'
+      run: opam pin add --yes hunt git+https://github.com/fennec-ml/hunt.git#de8f66aa7f47851a992ea77e2097f5cdcac5afde
+      shell: bash

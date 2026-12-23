@@ -1,0 +1,5 @@
+(lang dune 3.20)
+; Everything ships statically linked; no shared stub libraries.
+(context
+ (default
+  (disable_dynamically_linked_foreign_archives true)))

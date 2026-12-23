@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The engine is written in OCaml. The npm package is transpiled from it and keeps its API, types, `node:sqlite` storage and zero runtime dependencies. Commands, output, MCP replies and stored data are unchanged.
+- The Linux and macOS binaries are native executables of about 4 MB with SQLite built in. Linux binaries are static and also run on Alpine and other musl systems; they take time zones from the `tzdata` of the system and warn when it is missing. The Windows binary still embeds Node.js.
+- Databases get one more index, `beliefs_foreign_idx`, with the first write or `migrate`; that is reported as a schema upgrade. Older releases can still use the file, and a read works without it.
+- Search, duplicate review, writes and imports are faster on large databases. With 100,000 beliefs a search takes about 0.3 s instead of 2.3 s, and an import of 20,000 beliefs takes seconds instead of minutes.
+- Opening for writing and `initCodexTables` rebuild the search index only when the schema changes or entries are missing, not every time.
+- A write that a read-only or locked database refuses once it is open reports `system_error` with exit code 1 instead of an internal error with exit code 70.
+- Building from source needs opam with OCaml 5.4, dune and Melange.
+
+### Fixed
+
+- `write.correctBelief` and `write.mergeBeliefs` raise `CodexValidationError` for an unknown source or category instead of a SQLite constraint error.
+- Several processes that create the same database at once, or write to it steadily, wait up to several seconds for each other instead of failing early with "database is locked".
+- Writes and proximity searches notice when `deserialize()` replaces the content of an open connection.
+- Imports of tens of thousands of beliefs and long result lists no longer exceed the call stack.
+- An import stops at a storage error, such as a full disk, instead of trying the remaining items.
+- Reads on a busy machine wait up to a second or so for a writer that was suspended while it opened the database, instead of failing with "Database WAL index is unavailable".
+- CLI and MCP reads no longer fail intermittently while another process opens or closes the database for writing.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added

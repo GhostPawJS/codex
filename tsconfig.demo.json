@@ -4,7 +4,7 @@
 		"lib": ["ES2024", "DOM", "DOM.Iterable"],
 		"jsx": "react-jsx",
 		"jsxImportSource": "preact",
-		"rootDir": "src"
+		"rootDir": "."
 	},
 	"include": ["src/demo/**/*"],
 	"exclude": ["node_modules", "dist", "demo"]

@@ -1,0 +1,13 @@
+(executable
+ (name probe)
+ (modules probe)
+ (libraries ghostpaw-codex))
+
+; Freezes the wall clock of the native binary under test.
+
+(rule
+ (alias clock)
+ (targets frozen_clock.so)
+ (deps parity/frozen_clock.c)
+ (action
+  (run %{cc} -shared -fPIC -o %{targets} %{deps})))

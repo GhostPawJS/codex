@@ -1,9 +1,10 @@
 name: Release binaries
 
-# Builds the ghostpaw-codex single executable (Node SEA) on each platform,
-# smoke-tests it, and on a v* tag attaches the archives, SHA256SUMS (archives
-# and server.mcpb) and build provenance attestations to the GitHub Release
-# that publish.yml creates.
+# Builds the ghostpaw-codex executable on each platform: native OCaml on Linux
+# (static, musl) and macOS, a Node single executable on Windows. Smoke-tests it,
+# and on a v* tag attaches the archives, SHA256SUMS (archives and server.mcpb)
+# and build provenance attestations to the GitHub Release that publish.yml
+# creates.
 # Branch pushes, pull requests and manual runs only build and test; nothing
 # is uploaded outside the run's own artifacts.
 
@@ -12,10 +13,20 @@ on:
     tags: ["v*"]
   pull_request:
     paths:
-      - "src/**"
+      - "core/**"
+      - "native/**"
+      - "js/**"
+      - "types/**"
+      - "bin/**"
+      - "vendor/**"
+      - "test/**"
+      - "dune*"
+      - "scripts/npm/**"
+      - "scripts/release/**"
       - "scripts/sea/**"
       - "package.json"
       - "package-lock.json"
+      - ".github/actions/**"
       - ".github/workflows/release-binaries.yml"
   workflow_dispatch:
 
@@ -31,21 +42,56 @@ env:
   SEA_NODE_VERSION: "26.12.1"
 
 jobs:
+  # The Windows executable embeds the npm command line, which only needs building once.
+  npm:
+    name: Build the npm command line
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: ./.github/actions/ocaml
+
+      - run: npm ci --ignore-scripts
+
+      - run: npm run build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      # The command-line suites compare with single modules of the engine.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-modules
+          path: _build/default/js/dist/
+          if-no-files-found: error
+          retention-days: 7
+
   build:
     name: Build ${{ matrix.target }}
+    needs: npm
     runs-on: ${{ matrix.runner }}
-    # macOS x64 is not covered by Node's own SEA tests, so a failure there
-    # must not block the other platforms.
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { target: linux-x64, runner: ubuntu-24.04, experimental: false }
-          - { target: linux-arm64, runner: ubuntu-24.04-arm, experimental: false }
-          - { target: darwin-x64, runner: macos-15-intel, experimental: true }
-          - { target: darwin-arm64, runner: macos-15, experimental: false }
-          - { target: windows-x64, runner: windows-2025, experimental: false }
+          - { target: linux-x64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: darwin-x64, runner: macos-15-intel }
+          - { target: darwin-arm64, runner: macos-15 }
+          - { target: windows-x64, runner: windows-2025 }
+    env:
+      # Oldest macOS the native executable runs on.
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
     steps:
       - uses: actions/checkout@v7
 
@@ -55,12 +101,67 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-dist
+          path: dist
 
-      - run: npm run build
+      - name: Build the static executable (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          docker build -f scripts/release/linux.Dockerfile -o dist-sea/${{ matrix.target }} .
+          ! readelf -l dist-sea/${{ matrix.target }}/ghostpaw-codex | grep -q INTERP
 
-      - name: Build the single executable
-        run: node scripts/sea/build.mjs --target ${{ matrix.target }} --mode cache
+      - uses: ./.github/actions/ocaml
+        if: runner.os == 'macOS'
+        with:
+          packages: dune
+
+      - name: Build the executable (macOS)
+        if: runner.os == 'macOS'
+        run: sh scripts/release/macos.sh dist-sea/${{ matrix.target }}
+
+      - name: Build the clock that tests can set (macOS)
+        if: runner.os == 'macOS'
+        run: opam exec -- dune build ./test/frozen_clock.so
+
+      # After dune, which clears what it did not build itself.
+      - uses: actions/download-artifact@v8
+        if: runner.os != 'Windows'
+        with:
+          name: npm-modules
+          path: _build/default/js/dist
+
+      # The very file that is released, not the development build of the CI workflow.
+      - name: Command-line suites (macOS)
+        if: runner.os == 'macOS'
+        env:
+          CODEX_CLI: dist-sea/${{ matrix.target }}/ghostpaw-codex
+        run: |
+          npm ci --ignore-scripts
+          npm run test:cli
+
+      - name: Command-line suites (Linux) and a start on Alpine
+        if: runner.os == 'Linux'
+        env:
+          CODEX_CLI: dist-sea/${{ matrix.target }}/ghostpaw-codex
+          CODEX_CLI_STATIC: "1"
+        run: |
+          npm ci --ignore-scripts
+          npm run test:cli
+          docker run --rm -v "$PWD/$CODEX_CLI:/codex:ro" -e TZ=Europe/Berlin alpine:3 /codex --version 2>&1 | tee alpine.txt
+          grep -q "(binary, ${{ matrix.target }})" alpine.txt
+          grep -q "package tzdata" alpine.txt
+          docker run --rm -v "$PWD/$CODEX_CLI:/codex:ro" -e TZ=EST5EDT,M3.2.0/2,M11.1.0/2 alpine:3 /codex --version 2>&1 | tee rule.txt
+          grep -q "(binary, ${{ matrix.target }})" rule.txt
+          ! grep -q "tzdata" rule.txt
+
+      - name: Build the single executable (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          npm ci --ignore-scripts
+          node scripts/sea/build.mjs --target ${{ matrix.target }} --mode cache
 
       - name: Smoke test (version, SQLite write and read, MCP tools/list)
         shell: bash
@@ -78,7 +179,7 @@ jobs:
         run: |
           BIN=dist-sea/${{ matrix.target }}/ghostpaw-codex
           [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.exe"
-          node scripts/sea/bench.mjs "sea=$BIN" "node dist=node dist/cli.js" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/sea/bench.mjs "binary=$BIN" "node dist=node dist/cli.js" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Package
         shell: bash

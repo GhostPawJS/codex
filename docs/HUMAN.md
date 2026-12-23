@@ -510,7 +510,7 @@ Array flags repeat, kebab-case flags map to schema properties, and values are li
 with no arguments, reads a JSON object; explicit flags override its fields.
 Database selection uses `--db`, `GHOSTPAW_CODEX_DB`, then `~/.ghostpaw/codex.db`.
 Top-level help shows the resolved path. Version output starts with
-`ghostpaw-codex` and identifies binary target, npm or library execution.
+`ghostpaw-codex` and identifies the binary target or npm execution.
 
 `ghostpaw-codex skill` prints the full skill reference. Use
 `ghostpaw-codex skill --list` to list workflow guides and
@@ -521,8 +521,8 @@ shows these forms; unknown guide names include a suggestion.
 |---|---|
 | 0 | Success, including no_op |
 | 1 | Tool error |
-| 2 | Usage or schema error |
-| 3 | Clarification needed or not found |
+| 2 | Usage or schema error, clarification needed |
+| 3 | Not found |
 | 4 | Conflict or version mismatch |
 | 70 | Internal error |
 

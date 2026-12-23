@@ -1,12 +1,13 @@
-// Build the ghostpaw-codex single executable (Node SEA).
+// Build the Windows ghostpaw-codex single executable (Node SEA) from dist/cli.js.
+// macOS and Linux ship the native OCaml executable instead; see scripts/release/.
 //
-//   node scripts/sea/build.mjs [--node <path>] [--target <os-arch>] [--mode cache|snapshot|plain] [--out dir]
+//   node scripts/sea/build.mjs [--node <path>] [--target <os-arch>] [--mode cache|plain] [--out dir]
 //
 // Needs Node >= 25.5 to run (node --build-sea). The Node binary that gets
 // embedded is --node (default: the running node). Its version must equal the
 // running node's version. --target only names the output file; it defaults to
-// the host. Code cache and snapshot are only valid when the target is the
-// host platform, so cross builds fall back to plain mode.
+// the host. The code cache is only valid when the target is the host
+// platform, so cross builds fall back to plain mode.
 import { execFileSync } from 'node:child_process';
 import {
 	chmodSync,
@@ -41,16 +42,16 @@ const target = values.target ?? host;
 const [os] = target.split('-');
 const cross = target !== host;
 const mode = cross ? 'plain' : values.mode;
-if (!['cache', 'snapshot', 'plain'].includes(mode)) throw new Error(`Unknown --mode ${mode}`);
+if (!['cache', 'plain'].includes(mode)) throw new Error(`Unknown --mode ${mode}`);
 const out = resolve(values.out);
 const work = join(out, `.work-${target}`);
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 
-// 1. Bundle to one CommonJS file. Code cache and snapshot need CommonJS.
+// 1. Bundle to one CommonJS file. The code cache needs CommonJS.
 const main = join(work, 'main.cjs');
 await build({
-	entryPoints: [mode === 'snapshot' ? 'scripts/sea/snapshot.ts' : 'scripts/sea/main.ts'],
+	entryPoints: ['dist/cli.js'],
 	bundle: true,
 	platform: 'node',
 	target: `node${major}`,
@@ -97,7 +98,6 @@ writeFileSync(
 			executable,
 			disableExperimentalSEAWarning: true,
 			useCodeCache: mode === 'cache',
-			useSnapshot: mode === 'snapshot',
 			// Ignore NODE_OPTIONS from the user's shell: the binary should behave
 			// the same everywhere.
 			execArgvExtension: 'none',

@@ -13,3 +13,7 @@ bench-results.json
 server.mcpb
 
 dist-sea/
+
+_build/
+# Where CI installs OCaml
+_opam/

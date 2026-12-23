@@ -2,7 +2,7 @@
 
 This folder is the operator and implementer manual for Codex.
 
-The source of truth for the actual SQLite schema lives in code under `src/`. These docs describe what each concept is for, why it exists, how it should be used, and which public APIs belong to it.
+The source of truth for the actual SQLite schema lives in `core/schema.ml`. These docs describe what each concept is for, why it exists, how it should be used, and which public APIs belong to it.
 
 ## Manuals
 

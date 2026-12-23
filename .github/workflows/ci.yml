@@ -30,12 +30,14 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - uses: ./.github/actions/ocaml
+        with:
+          hunt: "true"
+
       - run: npm ci
 
-      - name: Quality gate (types, lint, tests, build, surfaces, size, API, consumer, startup, ratchet)
+      - name: Quality gate (types, lint, tests on the npm build, the native binary and the OCaml library, build, surfaces, size, API, consumer, startup)
         run: npm run check
-        env:
-          RATCHET_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
 
       - name: Zero runtime dependencies
         run: npm run check:deps

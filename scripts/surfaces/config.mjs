@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { codexSkills } from '../../src/skills/skill_registry.ts';
-import { codexSkillSpec } from '../../src/surface/codex_skill_spec.ts';
-import { codexSurfaceTools } from '../../src/surface/codex_surface_tools.ts';
+import { skills, tools } from '@ghostpaw/codex';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 // The newest released server.mcpb. The Release workflow re-points it at the new tag's asset before
@@ -11,8 +9,7 @@ const mcpbRelease = JSON.parse(
 );
 export const config = {
 	slug: 'codex',
-	skill: codexSkillSpec,
-	workflows: codexSkills,
+	workflows: skills.codexSkills,
 	manifest: {
 		name: 'ghostpaw-codex',
 		version: pkg.version,
@@ -58,5 +55,5 @@ export const mcpbSpec = {
 			default: `\${HOME}/.ghostpaw/codex.db`,
 		},
 	},
-	tools: codexSurfaceTools.map(({ name, description }) => ({ name, description })),
+	tools: tools.codexTools.map(({ name, description }) => ({ name, description })),
 };
