@@ -41,9 +41,6 @@ jobs:
       - name: Quality gate (types, lint, tests on the npm build, the native binary and the OCaml library, build, surfaces, size, API, consumer, startup)
         run: npm run check
 
-      - name: Zero runtime dependencies
-        run: npm run check:deps
-
       - name: MCP Bundle builds and validates
         run: npm run mcpb
 

@@ -2,10 +2,11 @@
 // Fails when the published package would pull in anything at install or run time:
 // non-empty dependencies / optionalDependencies / peerDependencies / bundleDependencies in package.json,
 // node_modules inside the packed tarball, or a packed JS file importing a bare specifier
-// that is not a Node.js built-in. Run after `npm run build`.
+// that is not a Node.js built-in. Also when the OCaml library shows its SQLite to others.
+// Run after `npm run build` and `npm run build:native`.
 // Usage: node scripts/check-zero-deps.mjs [--allow name1,name2]
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { join } from 'node:path';
 
@@ -52,6 +53,15 @@ for (const { path } of packed.files) {
 		if (allowed.has(base)) continue;
 		problems.push(`${path} imports "${spec}"`);
 	}
+}
+
+// A program may link another SQLite next to the OCaml library, so ours must not be visible.
+const archive = '_build/default/native/libcodex_engine_stubs.a';
+if (existsSync(archive)) {
+	const symbols = execFileSync('nm', ['-g', archive], { encoding: 'utf8', maxBuffer: 1 << 26 });
+	const visible = symbols.match(/ [A-TV-Z] _?sqlite3\w*/g) ?? [];
+	if (visible.length > 0)
+		problems.push(`${archive} exports ${visible.length} symbols of SQLite, such as${visible[0]}`);
 }
 
 if (problems.length > 0) {

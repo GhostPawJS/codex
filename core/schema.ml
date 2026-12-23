@@ -197,8 +197,8 @@ let install db =
   with
   | () -> ()
   | exception error ->
-      Db.exec db
-        (if nested then "ROLLBACK TO codex_schema; RELEASE codex_schema" else "ROLLBACK");
+      let undo = if nested then "ROLLBACK TO codex_schema; RELEASE codex_schema" else "ROLLBACK" in
+      (try Db.exec db undo with _ -> ());
       Fault.rethrow error
 
 (** Like {!install}, but a database that is already current costs two quick queries. *)

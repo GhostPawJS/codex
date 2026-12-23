@@ -2,7 +2,9 @@
 
 (copy_files# ../core/*.ml)
 
-(copy_files# ../vendor/sqlite/sqlite3.{c,h})
+; Included by codex_db.c.
+
+(copy_files ../vendor/sqlite/sqlite3.{c,h})
 
 (rule
  (targets target.ml)
@@ -19,20 +21,12 @@
   (:standard -O3 -unsafe -inline 200))
  (foreign_stubs
   (language c)
-  (names codex_db codex_host)
+  (names codex_db)
+  (extra_deps sqlite3.c sqlite3.h)
   (flags
-   (:standard -O3 -Wall)))
- (foreign_stubs
-  (language c)
-  (names codex_math)
-  (flags
-   (:standard -O2 -ffp-contract=on)))
- (foreign_stubs
-  (language c)
-  (names sqlite3)
-  (flags
-   (-O2
-    -w
+   (:standard
+    -O3
+    -Wall
     -DSQLITE_ENABLE_FTS5
     -DSQLITE_THREADSAFE=2
     -DSQLITE_DQS=0
@@ -47,4 +41,14 @@
     -DSQLITE_OMIT_SHARED_CACHE
     -DSQLITE_USE_ALLOCA
     -DHAVE_USLEEP
-    -DHAVE_LOCALTIME_R))))
+    -DHAVE_LOCALTIME_R)))
+ (foreign_stubs
+  (language c)
+  (names codex_host)
+  (flags
+   (:standard -O3 -Wall)))
+ (foreign_stubs
+  (language c)
+  (names codex_math)
+  (flags
+   (:standard -O2 -ffp-contract=on))))

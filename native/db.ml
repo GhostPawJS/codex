@@ -170,39 +170,9 @@ let change db sql params =
 (** Has write transactions wait for other processes; for connections that codex opened itself. *)
 let be_patient db = db.patient <- true
 
-(** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
-    savepoints. *)
 let attempt db body =
-  let depth = db.depth in
-  let savepoint = "codex_" ^ string_of_int depth in
-  let undo () =
-    if depth = 0 then exec db "ROLLBACK"
-    else (
-      exec db ("ROLLBACK TO SAVEPOINT " ^ savepoint);
-      exec db ("RELEASE SAVEPOINT " ^ savepoint))
-  in
-  if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else if db.patient then Patience.run (exec db) "BEGIN IMMEDIATE"
-  else exec db "BEGIN IMMEDIATE";
-  db.depth <- depth + 1;
-  match
-    let keep = body () in
-    if keep then exec db (if depth = 0 then "COMMIT" else "RELEASE SAVEPOINT " ^ savepoint)
-    else undo ();
-    keep
-  with
-  | keep ->
-      db.depth <- depth;
-      keep
-  | exception error ->
-      (try undo () with _ -> ());
-      db.depth <- depth;
-      Fault.rethrow error
+  Nesting.attempt ~exec:(exec db) ~is_patient:db.patient ~depth:db.depth
+    ~set_depth:(fun depth -> db.depth <- depth)
+    body
 
-let transaction db body =
-  let result = ref None in
-  ignore
-    (attempt db (fun () ->
-         result := Some (body ());
-         true));
-  Option.get !result
+let transaction db body = Nesting.transaction (attempt db) body

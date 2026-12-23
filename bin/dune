@@ -7,9 +7,9 @@
   (:include link_flags.sexp))
  (libraries ghostpaw-codex.engine))
 
-; Linux releases link statically (build them on musl).
+; Linux releases link statically (on musl).
 
 (rule
  (with-stdout-to
   link_flags.sexp
-  (run ocaml %{dep:link_flags.ml} %{system} %{profile})))
+  (run ocaml %{dep:link_flags.ml} %{system} %{env:CODEX_STATIC=0})))

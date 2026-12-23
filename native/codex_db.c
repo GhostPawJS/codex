@@ -9,7 +9,12 @@
 #include <caml/mlvalues.h>
 #include <caml/signals.h>
 
-#include "sqlite3.h"
+/* All of SQLite is private to this file, so that a program may link another one as well. */
+#define SQLITE_API static
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wall"
+#include "sqlite3.c"
+#pragma GCC diagnostic pop
 
 #define DB(v) ((sqlite3 *)((v) & ~(value)1))
 #define STMT(v) ((sqlite3_stmt *)((v) & ~(value)1))
@@ -57,10 +62,15 @@ value codex_db_exec(value db, value sql) {
 }
 
 value codex_db_prepare(value db, value sql) {
+  /* The first statement reads the schema, for which it may have to wait like a first step. */
   sqlite3_stmt *stmt = NULL;
-  if (sqlite3_prepare_v3(DB(db), String_val(sql), (int)caml_string_length(sql) + 1,
-                         SQLITE_PREPARE_PERSISTENT, &stmt, NULL) != SQLITE_OK)
-    fail(DB(db));
+  char *text = caml_stat_strdup(String_val(sql));
+  int rc;
+  caml_enter_blocking_section();
+  rc = sqlite3_prepare_v3(DB(db), text, -1, SQLITE_PREPARE_PERSISTENT, &stmt, NULL);
+  caml_leave_blocking_section();
+  caml_stat_free(text);
+  if (rc != SQLITE_OK) fail(DB(db));
   return HANDLE(stmt);
 }
 
@@ -118,8 +128,19 @@ value codex_db_bind(value stmt, value params) {
   return Val_unit;
 }
 
+/* The first step may wait for a lock that another domain or thread can only release while the
+   runtime is free. OCaml values may move meanwhile. */
+static int step(sqlite3_stmt *stmt) {
+  int rc;
+  if (sqlite3_stmt_busy(stmt)) return sqlite3_step(stmt);
+  caml_enter_blocking_section();
+  rc = sqlite3_step(stmt);
+  caml_leave_blocking_section();
+  return rc;
+}
+
 value codex_db_step(value stmt) {
-  int rc = sqlite3_step(STMT(stmt));
+  int rc = step(STMT(stmt));
   if (rc == SQLITE_ROW) return Val_true;
   if (rc == SQLITE_DONE) return Val_false;
   fail(sqlite3_db_handle(STMT(stmt)));
@@ -221,19 +242,20 @@ static inline void estimate(const float *a, const char *bytes, float *dot, float
 
 /* Advances to the next near match and tells whether there is one. Columns: id, embedding. */
 value codex_scan(value stmt, value vector, value threshold, value similarity) {
+  CAMLparam3(vector, threshold, similarity);
   sqlite3_stmt *s = STMT(stmt);
+  int rc = step(s);
   const double limit = Double_val(threshold);
   const mlsize_t size = caml_string_length(vector);
   const int regular = size == 4 * DIMENSION && limit > 0.1;
   float origin[DIMENSION], origin_norm = 0;
-  int rc;
   if (regular) {
     memcpy(origin, String_val(vector), sizeof origin);
     for (int i = 0; i < DIMENSION; i++) origin_norm += origin[i] * origin[i];
   }
   /* Estimates err by far less than this margin, so only clear misses skip the exact pass. */
   const float cutoff = (float)(0.98 * limit * limit) * origin_norm;
-  while ((rc = sqlite3_step(s)) == SQLITE_ROW) {
+  for (; rc == SQLITE_ROW; rc = sqlite3_step(s)) {
     const char *blob = sqlite3_column_blob(s, 1);
     mlsize_t bytes = sqlite3_column_bytes(s, 1);
     if (regular && blob != NULL && bytes == size) {
@@ -244,11 +266,11 @@ value codex_scan(value stmt, value vector, value threshold, value similarity) {
     double exact = blob == NULL ? 0 : cosine(String_val(vector), size, blob, bytes);
     if (!(exact < limit)) {
       Store_double_flat_field(similarity, 0, exact);
-      return Val_true;
+      CAMLreturn(Val_true);
     }
   }
   if (rc != SQLITE_DONE) fail(sqlite3_db_handle(s));
-  return Val_false;
+  CAMLreturn(Val_false);
 }
 
 /* What many vectors occupy: positions and weights, one vector after another */

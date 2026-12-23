@@ -176,3 +176,37 @@ let%test_unit "a file is created, read without a trace, and written atomically" 
   Sys.remove path;
   Sys.rmdir (Filename.dirname path);
   Sys.rmdir folder
+
+let%test_unit "whoever waits for a lock lets the holder work [budget 3s: a lock held for a while]" =
+  let folder = Filename.temp_dir "codex-library" "" in
+  let path = Filename.concat folder "beliefs.db" in
+  Codex.with_open path (fun holder ->
+      let kept = fact holder "Tea is hot" in
+      Codex.add_alias holder "tea" "chai";
+      let is_held = Atomic.make false in
+      let waiting =
+        List.map
+          (fun write ->
+            Domain.spawn (fun () ->
+                Codex.with_open path (fun db ->
+                    while not (Atomic.get is_held) do Domain.cpu_relax () done;
+                    write db)))
+          [
+            (fun db -> Codex.add_alias db "coffee" "java");
+            (fun db -> ignore (Codex.remove_alias db "tea" "chai"));
+            (fun db -> ignore (Codex.confirm db kept.id));
+          ]
+      in
+      let start = Unix.gettimeofday () in
+      Codex.transaction holder (fun () ->
+          ignore (fact holder "Coffee is hot");
+          Atomic.set is_held true;
+          (* Collecting garbage needs every domain that runs OCaml code. *)
+          while Unix.gettimeofday () -. start < 0.2 do
+            ignore (Sys.opaque_identity (List.init 1000 string_of_int))
+          done);
+      check "the holder was not stopped" (Unix.gettimeofday () -. start < 1.5);
+      List.iter Domain.join waiting;
+      check "all have written" (List.length (Codex.aliases holder) = 1));
+  Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
+  Sys.rmdir folder

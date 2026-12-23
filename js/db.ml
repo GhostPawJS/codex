@@ -125,42 +125,12 @@ let be_patient db = add_to patients db
 
 let is_patient db = is_among patients db
 
-(** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
-    savepoints. *)
 let attempt db body =
   let depth = Option.value (depth_of depths db) ~default:0 in
-  let savepoint = "codex_" ^ string_of_int depth in
-  let undo () =
-    if depth = 0 then exec db "ROLLBACK"
-    else (
-      exec db ("ROLLBACK TO SAVEPOINT " ^ savepoint);
-      exec db ("RELEASE SAVEPOINT " ^ savepoint))
-  in
-  if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else if is_patient db then Patience.run (exec db) "BEGIN IMMEDIATE"
-  else exec db "BEGIN IMMEDIATE";
-  set_depth depths db (depth + 1);
-  match
-    let keep = body () in
-    if keep then exec db (if depth = 0 then "COMMIT" else "RELEASE SAVEPOINT " ^ savepoint)
-    else undo ();
-    keep
-  with
-  | keep ->
-      set_depth depths db depth;
-      keep
-  | exception error ->
-      (try undo () with _ -> ());
-      set_depth depths db depth;
-      Fault.rethrow error
+  Nesting.attempt ~exec:(exec db) ~is_patient:(is_patient db) ~depth
+    ~set_depth:(set_depth depths db) body
 
-let transaction db body =
-  let result = ref None in
-  ignore
-    (attempt db (fun () ->
-         result := Some (body ());
-         true));
-  Option.get !result
+let transaction db body = Nesting.transaction (attempt db) body
 
 (** Has several statements see the same state. *)
 let reading db body =

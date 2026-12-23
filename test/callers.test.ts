@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -669,4 +670,37 @@ test('garbage collection leaves the vectors of connections in use alone, but not
 	}
 	assert.ok(collected >= 12, `${collected} of 20`);
 	db.close();
+});
+
+test('a hit has to be 55% as relevant as the best one', () => {
+	// The last belief left out reaches between 50% and 55%, the last one kept between 55% and 60%.
+	const found = (claims: string[], query: string) =>
+		read.recall(memory(...claims), query).map(({ id }) => id);
+	const others = ['black friday black', 'friday black friday', 'black morning morning'];
+	assert.deepEqual(found([...others, 'friday morning friday'], 'friday friday morning'), [4, 2]);
+	const alike = [
+		'friday black black black',
+		'friday black black',
+		'black black black black friday',
+	];
+	const best = 'black morning morning morning friday';
+	assert.deepEqual(found([...alike, best], 'morning black friday'), [4, 2]);
+});
+
+test('timers may be numbers, as in browsers', () => {
+	const script = `
+		let last = 0;
+		globalThis.setTimeout = () => ++last;
+		globalThis.clearTimeout = () => {};
+		const { initCodexTables, read, write } = await import(${JSON.stringify(new URL('../dist/index.js', import.meta.url).href)});
+		const { DatabaseSync } = await import('node:sqlite');
+		const db = new DatabaseSync(':memory:');
+		initCodexTables(db);
+		for (const claim of ['black tea', 'green tea', 'white tea'])
+			write.remember(db, { claim, source: 'explicit', category: 'fact' });
+		console.log(read.listBeliefProximity(db, 1, 5, 0.1).length, last > 0);`;
+	const run = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
+		encoding: 'utf8',
+	});
+	assert.equal(run.stdout.trim(), '2 true', run.stderr);
 });

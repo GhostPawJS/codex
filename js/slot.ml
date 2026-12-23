@@ -16,9 +16,16 @@ external keep : 'a t -> Db.t -> 'a entry -> unit = "set" [@@mel.send]
 
 type timer
 
-external after : (unit -> unit) -> int -> timer = "setTimeout"
-external unref : timer -> timer = "unref" [@@mel.send]
-external refresh : timer -> timer = "refresh" [@@mel.send]
+(* Not every environment has timers with methods; browsers just number them. *)
+let restart : timer option -> (unit -> unit) -> timer =
+  [%mel.raw
+    {|(timer, run) => {
+	if (timer?.refresh) return timer.refresh();
+	clearTimeout(timer);
+	const next = setTimeout(run, 60_000);
+	next.unref?.();
+	return next;
+}|}]
 
 let held = ref []
 let timer = ref None
@@ -29,11 +36,7 @@ let hold (witness : Db.statement) =
   (match !held with
   | latest :: _ when latest == witness -> ()
   | others -> held := witness :: List.filteri (fun at other -> at < 3 && other != witness) others);
-  timer :=
-    Some
-      (match !timer with
-      | Some timer -> refresh timer
-      | None -> unref (after (fun () -> held := []) 60_000))
+  timer := Some (restart !timer (fun () -> held := []))
 
 (** Nothing once the witness has ended, or was collected. *)
 let find slot db =
