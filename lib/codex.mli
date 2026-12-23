@@ -71,7 +71,7 @@ type belief = Codex_engine.Belief.t = {
   id : int;
   claim : string;
   normalized : string;  (** lowercase words; equal ones make a duplicate *)
-  certainty : float;  (** 0 to 1 *)
+  certainty : float;  (** 0.1 to 0.99; other values from 0 to 1 are stored as the nearest of these *)
   evidence : int;  (** how often it was stated or confirmed *)
   source : source;
   category : category;
@@ -115,12 +115,13 @@ val confirm : t -> ?now:float -> ?provenance:string -> int -> belief
 
 type corrected = Codex_engine.Revise.corrected = {
   belief : belief;
-  superseded_id : int;
+  superseded_id : int;  (** the belief's own id if the correction changed nothing *)
   proximity : near list;
 }
 
 (** Replaces a belief by a new claim; the old one stays in its lineage. What is not given is taken
-    over, except the certainty. *)
+    over, except the certainty. Unlike {!remember}, it accepts a blank
+    claim. *)
 val correct :
   t ->
   ?now:float ->
@@ -134,7 +135,8 @@ val correct :
   string ->
   corrected
 
-(** Joins beliefs into [successor], or else into a new one that says [claim]. *)
+(** Joins beliefs into [successor], which keeps its claim and category whatever is given for them, or
+    else into a new one that says [claim]; without one, it says all their claims, joined by [" / "]. *)
 val merge :
   t ->
   ?now:float ->
