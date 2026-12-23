@@ -437,7 +437,7 @@ let completions shell =
     List.fold_left
       (fun seen word -> if List.mem word seen then seen else seen @ [ word ])
       []
-      (List.concat_map (fun c -> c.path) commands)
+      (Slice.concat_map (fun c -> c.path) commands)
   in
   let words =
     Text.concat " "
@@ -592,7 +592,7 @@ let show_many g ids =
   Host.err (Text.concat "" (List.map (fun (_, message) -> message ^ "\n") failures));
   let ok = failures = [] and total = List.length ids in
   (if g.io.json && not g.io.quiet then
-     let entities = List.concat_map (fun (_, (r : Tool.t)) -> r.entities) results in
+     let entities = Slice.concat_map (fun (_, (r : Tool.t)) -> r.entities) results in
      Host.out
        (cli_json g.io
           (Json.record

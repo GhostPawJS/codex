@@ -56,7 +56,7 @@
 		"surfaces": "npm run build && node --experimental-strip-types scripts/surfaces/generate.mjs",
 		"check:surfaces": "node --experimental-strip-types scripts/surfaces/generate.mjs --check",
 		"check:types": "tsc --noEmit && tsc --noEmit -p tsconfig.demo.json",
-		"check:lint": "biome check",
+		"check:lint": "node scripts/guard/stack.mjs && biome check",
 		"budgets:update": "npm run build && node scripts/guard/size.mjs --update && node scripts/guard/api.mjs --update && node scripts/guard/startup.mjs --update",
 		"bench": "npm run build && node scripts/bench/bench.mjs",
 		"check:deps": "node scripts/check-zero-deps.mjs",

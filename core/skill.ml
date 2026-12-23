@@ -95,7 +95,7 @@ let markdown () =
         database.";
        "";
      ]
-    @ List.concat_map tool_section Tools.all
+    @ Slice.concat_map tool_section Tools.all
     @ [ "## Workflow guides"; "" ]
     @ List.map
         (fun (guide : Guides.t) ->

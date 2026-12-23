@@ -158,7 +158,7 @@ let review_flags db ~now =
     (View (Flags flags))
     ~entities:
       (List.map (fun (f : Review.flagged) -> Tool.belief_ref f.belief) (Slice.take 5 flags))
-    ~next:(List.concat_map next (Slice.take 3 flags))
+    ~next:(Slice.concat_map next (Slice.take 3 flags))
     ~warnings:
       (if count = 0 then
          [ { warning = "empty_result"; text = "No beliefs need attention right now." } ]

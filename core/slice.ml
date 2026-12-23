@@ -19,3 +19,7 @@ let best limit compare list =
   in
   if limit < 0 || limit > 32 then first limit (List.stable_sort compare list)
   else List.fold_left (fun kept item -> insert limit item kept) [] list
+
+(** Like [List.concat_map], whose JavaScript overflows the stack on long lists. *)
+let concat_map make list =
+  List.rev (List.fold_left (fun result item -> List.rev_append (make item) result) [] list)

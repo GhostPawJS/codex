@@ -200,7 +200,7 @@ let revise_next action id message =
     (Json.record [ ("action", Json.text action); ("beliefId", Json.int id) ])
 
 let proximity_next id nearby limit =
-  List.concat_map
+  Slice.concat_map
     (fun (near : Proximity.near) ->
       [ inspect_next ~claim:near.belief.claim near.belief.id; dismiss_next id near.belief.id ])
     (Slice.take limit nearby)

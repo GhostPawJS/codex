@@ -134,7 +134,7 @@ let rec validate ?(path = "$") schema input =
           (fun name ->
             if Json.has input name then None else Some (path ^ "." ^ name ^ ": required"))
           schema.required
-        @ List.concat_map
+        @ Slice.concat_map
             (fun (name, property) ->
               if Json.has input name then
                 validate ~path:(path ^ "." ^ name) property (Json.get input name)
@@ -143,11 +143,9 @@ let rec validate ?(path = "$") schema input =
       else
         match schema.items with
         | Some items when Json.is_array input ->
-            List.mapi
-              (fun index value ->
-                validate ~path:(path ^ "[" ^ string_of_int index ^ "]") items value)
-              (Json.items input)
-            |> List.concat_map Fun.id
+            List.mapi (fun index value -> (index, value)) (Json.items input)
+            |> Slice.concat_map (fun (index, value) ->
+                   validate ~path:(path ^ "[" ^ string_of_int index ^ "]") items value)
         | _ -> []
     in
     enum @ branches @ nested

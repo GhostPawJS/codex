@@ -34,7 +34,7 @@ let rec flatten prefix json =
     let joined = Text.concat ", " (List.map item (Json.items json)) in
     [ (prefix, if joined = "" then "none" else joined) ]
   else if Json.is_object json then
-    List.concat_map
+    Slice.concat_map
       (fun (key, value) -> flatten (if prefix = "" then key else prefix ^ "." ^ key) value)
       (Json.fields json)
   else [ (prefix, scalar json) ]

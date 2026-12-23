@@ -34,6 +34,12 @@ test('a large import, its duplicates and a long query stay within the call stack
 			assert.equal(JSON.parse(imported.out).data.items.length, size);
 		}
 
+		const called = await runCli(['call', 'import_beliefs', '-', '--json', ...db], {
+			input: `{"dryRun":true,"items":[${items.join(',')}]}`,
+		});
+		assert.equal(called.code, 0, called.err.slice(0, 500));
+		assert.equal(JSON.parse(called.out).data.items.length, size);
+
 		const duplicates = await runCli(['review', 'duplicates', '--limit', '100000', '--json', ...db]);
 		assert.equal(duplicates.code, 0, duplicates.err.slice(0, 500));
 		assert.ok(JSON.parse(duplicates.out).data.payload.data.length > size);
