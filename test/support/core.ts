@@ -214,8 +214,12 @@ interface Vectors {
 const views = new WeakMap<object, Vectors>();
 /** The embeddings kept in memory for searches, put together again from where each is filed. */
 export const currentVectors = (connection: CodexDb): Vectors => {
-	const idle = db.is_idle(connection);
-	const snapshot = (idle && nearby.known(connection)) || nearby.load(connection, idle);
+	// Like the engine, keep nothing of an open transaction: file it under an object used only here.
+	const owner = db.is_idle(connection)
+		? connection
+		: { prepare: connection.prepare.bind(connection), exec: connection.exec.bind(connection) };
+	const [memory, revision] = nearby.recollect(owner);
+	const snapshot = memory?.TAG === 1 ? memory._0 : nearby.load(owner, revision);
 	const view = views.get(snapshot) ?? { ids: [], vectors: [], norms: [] };
 	views.set(snapshot, view);
 	const { ids, norms, dimensions } = snapshot.neighbours;

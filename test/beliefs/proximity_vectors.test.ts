@@ -15,14 +15,16 @@ it('keeps cached vectors equivalent across inserts, updates, deletes, rollback a
 		db.exec('PRAGMA journal_mode=WAL');
 		initCodexTables(db);
 		const add = () => remember(db, { claim: 'Jasmine tea', source: 'explicit', category: 'fact' });
-		const portable = { prepare: db.prepare.bind(db), exec: db.exec.bind(db), close: () => {} };
 		const contents = ({ ids, vectors, norms }: ReturnType<typeof currentVectors>) => ({
 			ids,
 			vectors,
 			norms,
 		});
-		const compare = () =>
+		const compare = () => {
+			// An object without a past remembers nothing.
+			const portable = { prepare: db.prepare.bind(db), exec: db.exec.bind(db), close: () => {} };
 			deepStrictEqual(contents(currentVectors(db)), contents(currentVectors(portable)));
+		};
 		add();
 		const cached = currentVectors(db);
 		strictEqual(currentVectors(db), cached);

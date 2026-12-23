@@ -219,7 +219,7 @@ static inline void estimate(const float *a, const char *bytes, float *dot, float
   }
 }
 
-/* Advances to the next near match (1) or duplicate (2). Columns: id, normalized, embedding. */
+/* Advances to the next near match and tells whether there is one. Columns: id, embedding. */
 value codex_scan(value stmt, value vector, value threshold, value similarity) {
   sqlite3_stmt *s = STMT(stmt);
   const double limit = Double_val(threshold);

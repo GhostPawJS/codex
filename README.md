@@ -512,6 +512,10 @@ same database; in brackets is the time saved against release 0.8.0:
 | `read.listFlags` | 38 ms | 20 ms (48%) | 7.2 ms (81%) |
 | Duplicates among 1,000 beliefs | 2.8 s | 76 ms (97%) | 7.8 ms (99.7%) |
 
+Remembering, correcting and inspecting are this quick while nothing else writes to
+the database in between; a call after a foreign write reads all vectors again and
+costs as much as in 0.8.0.
+
 A whole command, from process start to exit, where an empty `node` alone takes
 about 45 ms:
 

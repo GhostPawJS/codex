@@ -9,6 +9,7 @@ type t = {
   norms : float Column.t;  (** squared; {!gone} for a removed belief *)
   dimensions : Postings.t array;
   mutable removed : int;
+  mutable is_disordered : bool;  (** SQLite gave the id of an erased belief to a new one *)
   mutable has_damaged : bool;  (** some vector holds infinity or NaN and resembles everything *)
 }
 
@@ -20,6 +21,7 @@ let create () =
     norms = Column.create ();
     dimensions = Array.init Embedding.dimension (fun _ -> Postings.create ());
     removed = 0;
+    is_disordered = false;
     has_damaged = false;
   }
 
@@ -42,6 +44,7 @@ let add t id vector =
           Postings.add (Array.unsafe_get t.dimensions dimension) slot weight)
   | _ -> ());
   if not (Num.is_finite !norm) then t.has_damaged <- true;
+  if slot > 0 && id <= Column.get t.ids (slot - 1) then t.is_disordered <- true;
   Column.add t.ids id;
   Column.add t.norms !norm
 
@@ -57,8 +60,8 @@ let remove t id =
     Column.set t.norms slot gone;
     t.removed <- t.removed + 1)
 
-(** Whether so many beliefs were removed that starting anew pays off. *)
-let is_worn t = t.removed > 1000 && 2 * t.removed > Column.length t.ids
+(** Whether to start anew: ids are out of order, or so many beliefs were removed that it pays off. *)
+let is_worn t = t.is_disordered || (t.removed > 1000 && 2 * t.removed > Column.length t.ids)
 
 (** The beliefs at least [threshold] similar to a regular vector, in id order. *)
 let search t vector ~threshold =

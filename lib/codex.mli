@@ -30,7 +30,8 @@ val close : t -> unit
 (** Closes the database whatever happens. *)
 val with_open : string -> (t -> 'a) -> 'a
 
-(** Reads a consistent state of an existing database without changing or creating any file. *)
+(** Reads a consistent state of an existing database without changing or creating any file. The
+    function is run again if the file changes meanwhile, so it must do nothing but read. *)
 val with_snapshot : string -> (t -> 'a) -> 'a
 
 (** All or nothing: an exception undoes every write made meanwhile. Transactions nest. *)

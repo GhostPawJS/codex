@@ -11,14 +11,16 @@ let words term alias =
 
 let add db term alias ~now =
   let term, alias = words term alias in
-  Db.run db "INSERT OR IGNORE INTO query_aliases (term, alias, created_at) VALUES (?, ?, ?)"
-    [ Db.of_text term; Db.of_text alias; Db.of_real now ]
+  Nearby.unrelated db (fun () ->
+      Db.run db "INSERT OR IGNORE INTO query_aliases (term, alias, created_at) VALUES (?, ?, ?)"
+        [ Db.of_text term; Db.of_text alias; Db.of_real now ])
 
 let remove db term alias =
   let term, alias = words term alias in
-  Db.change db "DELETE FROM query_aliases WHERE term = ? AND alias = ?"
-    [ Db.of_text term; Db.of_text alias ]
-  > 0
+  Nearby.unrelated db (fun () ->
+      Db.change db "DELETE FROM query_aliases WHERE term = ? AND alias = ?"
+        [ Db.of_text term; Db.of_text alias ]
+      > 0)
 
 let c_term = Db.col 0 "term"
 let c_alias = Db.col 1 "alias"

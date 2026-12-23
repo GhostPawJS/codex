@@ -43,11 +43,11 @@ let forget db id ~successor ~provenance ~now =
           Db.of_text_opt (keep provenance current.provenance);
           Db.of_int id;
         ];
-      Nearby.removed write current;
+      Nearby.removed write ~id:current.id ~normalized:current.normalized;
       Store.reload db id ~now ~action:"Forgotten")
 
 let supersede db write (belief : Belief.t) ~by ~reason ~now =
-  Nearby.removed write belief;
+  Nearby.removed write ~id:belief.id ~normalized:belief.normalized;
   Db.run db
     "UPDATE beliefs SET superseded_by = ?, superseded_reason = ?, verified_at = ? WHERE id = ?"
     [ Db.of_int by; Db.of_text reason; Db.of_real now; Db.of_int belief.id ]
@@ -201,9 +201,12 @@ let merge db (input : merge) ~now =
       Store.inherit_origins db successor (List.map (fun (belief : Belief.t) -> belief.id) merged);
       Store.reload db successor ~now ~action:"Merged")
 
+let c_id = Db.col 0 "id"
+let c_normalized = Db.col 1 "claim_normalized"
+
 (** Hard-deletes the whole lineage; returns the erased ids. *)
 let erase db id =
-  Db.transaction db (fun () ->
+  Nearby.transaction db (fun write ->
       match Store.lineage_ids db id with
       | [] -> []
       | ids ->
@@ -212,5 +215,11 @@ let erase db id =
             "DELETE FROM dismissals WHERE belief_a IN (SELECT value FROM json_each(?)) OR belief_b \
              IN (SELECT value FROM json_each(?))"
             [ list; list ];
+          Db.iter db
+            "SELECT id, claim_normalized FROM beliefs WHERE id IN (SELECT value FROM json_each(?)) AND \
+             superseded_by IS NULL"
+            [ list ]
+            (fun row ->
+              Nearby.removed write ~id:(Db.int row c_id) ~normalized:(Db.text row c_normalized));
           Db.run db "DELETE FROM beliefs WHERE id IN (SELECT value FROM json_each(?))" [ list ];
           ids)

@@ -80,6 +80,8 @@ type act =
   | Elsewhere of string  (** another connection writes *)
   | Undone of string  (** in a transaction of the caller that is rolled back *)
   | Damage of int  (** behind the engine's back, on the same connection *)
+  | Alias of string
+  | Beside  (** the caller writes to a table of its own *)
   | Look
 
 let act =
@@ -93,6 +95,8 @@ let act =
         (1, map (fun claim -> Elsewhere claim) claim);
         (1, map (fun claim -> Undone claim) claim);
         (1, map (fun at -> Damage at) (int_range 0 30));
+        (1, map (fun at -> Alias ("w" ^ string_of_int at)) (int_range 0 9));
+        (1, pure Beside);
         (3, pure Look);
       ])
 
@@ -104,6 +108,8 @@ let print_act = function
   | Elsewhere claim -> "elsewhere " ^ claim
   | Undone claim -> "undone " ^ claim
   | Damage at -> Printf.sprintf "damage %d" at
+  | Alias word -> "alias " ^ word
+  | Beside -> "beside"
   | Look -> "look"
 
 exception Undo
@@ -149,6 +155,8 @@ let run db path act =
   | Damage at ->
       some at (fun id ->
           Db.run db "UPDATE beliefs SET embedding = x'00' WHERE id = ?" [ Db.of_int id ])
+  | Alias word -> Aliases.add db "tea" word ~now:start
+  | Beside -> Db.exec db "CREATE TABLE IF NOT EXISTS own (x); INSERT INTO own VALUES (1)"
   | Look -> ()
 
 let stored db =
@@ -194,6 +202,36 @@ let%prop "searches stay right through every kind of write [budget 4s: a database
                   in
                   same (Nearby.matches db vector ~threshold:0.3) naive && probed = duplicate)
                 acts)))
+
+let%test_unit "everything is only read into memory for searches that repeat" =
+  let path = Filename.temp_file "codex-memory" ".db" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter (fun suffix -> try Sys.remove (path ^ suffix) with Sys_error _ -> ()) [ ""; "-wal"; "-shm" ])
+    (fun () ->
+      Opening.write path (fun db ->
+          let is_known () =
+            match Nearby.recollect db with Some (Nearby.Known _), _ -> true | _ -> false
+          in
+          let expect name expected = Hunt.Unit.check name (is_known () = expected) in
+          let act = run db path in
+          act (Remember "alpha tea");
+          expect "after one search" false;
+          act (Remember "beta tea");
+          expect "after two" true;
+          List.iter
+            (fun kept ->
+              act kept;
+              expect (print_act kept) true)
+            [ Alias "chai"; Erase 0; Remember "gamma tea"; Correct (0, "delta tea"); Forget 0; Erase 0 ];
+          for round = 1 to 3 do
+            List.iter
+              (fun other ->
+                act other;
+                act (Remember (Printf.sprintf "%s %d" (print_act other) round));
+                expect (print_act other) false)
+              [ Beside; Elsewhere (Printf.sprintf "far %d" round); Undone "never" ]
+          done))
 
 (* {1 Shortcuts} *)
 
