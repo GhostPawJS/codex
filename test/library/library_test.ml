@@ -210,3 +210,33 @@ let%test_unit "whoever waits for a lock lets the holder work [budget 3s: a lock 
       check "all have written" (List.length (Codex.aliases holder) = 1));
   Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
   Sys.rmdir folder
+
+exception Timeout
+
+let%test_unit "a signal handler may raise at any time [budget 5s: hundreds of timeouts]" =
+  let db = Codex.open_ ":memory:" in
+  let ids = List.init 20 (fun n -> (fact db (Printf.sprintf "Tea number %d is hot" n)).id) in
+  let timer after = ignore (Unix.setitimer ITIMER_REAL { it_interval = 0.; it_value = after }) in
+  let is_armed = ref false and interrupted = ref 0 in
+  let before = Sys.signal Sys.sigalrm (Signal_handle (fun _ -> if !is_armed then (is_armed := false; raise Timeout))) in
+  Fun.protect
+    ~finally:(fun () ->
+      timer 0.;
+      Sys.set_signal Sys.sigalrm before)
+    (fun () ->
+      for round = 1 to 1500 do
+        (try
+           is_armed := true;
+           timer (0.00001 +. Random.float 0.0002);
+           ignore (Codex.confirm db (List.nth ids (round mod 20)));
+           Codex.transaction db (fun () ->
+               ignore (Codex.recall db "tea");
+               Codex.transaction db (fun () -> ignore (Codex.confirm db (List.hd ids))));
+           is_armed := false
+         with Timeout -> incr interrupted);
+        timer 0.;
+        (* Whatever was interrupted, the next write finds the connection as it should be. *)
+        ignore (Codex.confirm db (List.hd ids))
+      done);
+  check "often enough" (!interrupted > 100);
+  Codex.close db

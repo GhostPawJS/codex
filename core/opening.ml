@@ -19,10 +19,10 @@ let schema_version db =
 let closing db run =
   match run db with
   | value ->
-      Db.close db;
+      if Db.is_open db then Db.close db;
       value
   | exception error ->
-      Db.close db;
+      (try Db.close db with _ -> ());
       Fault.rethrow error
 
 (* {1 Reading} *)

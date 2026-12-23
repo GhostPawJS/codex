@@ -8,6 +8,7 @@ type param
 type outcome
 
 external exec : t -> string -> unit = "exec" [@@mel.send]
+external is_open : t -> bool = "isOpen" [@@mel.get]
 external close : t -> unit = "close" [@@mel.send]
 external prepare : t -> string -> statement = "prepare" [@@mel.send]
 external get : statement -> param array -> row option = "get"
@@ -127,7 +128,7 @@ let is_patient db = is_among patients db
 
 let attempt db body =
   let depth = Option.value (depth_of depths db) ~default:0 in
-  Nesting.attempt ~exec:(exec db) ~is_patient:(is_patient db) ~depth
+  Nesting.attempt ~exec:(exec db) ~is_idle:(fun () -> is_idle db) ~is_patient:(is_patient db) ~depth
     ~set_depth:(set_depth depths db) body
 
 let transaction db body = Nesting.transaction (attempt db) body
