@@ -5,29 +5,12 @@ name: Release binaries
 # and on a v* tag attaches the archives, SHA256SUMS (archives and server.mcpb)
 # and build provenance attestations to the GitHub Release that publish.yml
 # creates.
-# Branch pushes, pull requests and manual runs only build and test; nothing
-# is uploaded outside the run's own artifacts.
+# Manual runs only build and test; nothing is uploaded outside the run's own
+# artifacts. Pull requests do not start this, as it takes many runner minutes.
 
 on:
   push:
     tags: ["v*"]
-  pull_request:
-    paths:
-      - "core/**"
-      - "native/**"
-      - "js/**"
-      - "types/**"
-      - "bin/**"
-      - "vendor/**"
-      - "test/**"
-      - "dune*"
-      - "scripts/npm/**"
-      - "scripts/release/**"
-      - "scripts/sea/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/actions/**"
-      - ".github/workflows/release-binaries.yml"
   workflow_dispatch:
 
 concurrency:
