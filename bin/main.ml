@@ -1,6 +1,7 @@
 (* The standalone ghostpaw-codex executable. *)
 
 let () =
+  Codex_engine.Host.fill_streams ();
   (* A reader that has gone away, or a file at its size limit, is an error to report, not a reason
      to die in the middle: the work may matter even when nobody listens. *)
   Sys.set_signal Sys.sigpipe Signal_ignore;

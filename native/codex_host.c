@@ -19,6 +19,15 @@
 #include <caml/mlvalues.h>
 #include <caml/signals.h>
 
+/* The next file that is opened gets the number of a standard stream that was closed, and then what is
+   printed. Like Node.js, a program puts /dev/null there first. */
+value codex_fill_streams(value unit) {
+  (void)unit;
+  for (int fd = 0; fd <= 2; fd++)
+    if (fcntl(fd, F_GETFD) < 0 && errno == EBADF && open("/dev/null", O_RDWR) < 0) break;
+  return Val_unit;
+}
+
 double codex_now(value unit) {
   struct timeval now;
   (void)unit;

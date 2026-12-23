@@ -2,6 +2,7 @@
 
 type build = { variant : string; target : string option }
 
+external fill_streams : unit -> unit = "codex_fill_streams" [@@noalloc]
 external isatty : int -> bool = "codex_isatty" [@@noalloc]
 external real_path : string -> string = "codex_realpath"
 external user_home : unit -> string = "codex_user_home"

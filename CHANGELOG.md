@@ -19,7 +19,6 @@ All notable changes to this project are documented here. The format follows
 - Opening for writing and `initCodexTables` rebuild the search index only when the schema changes or entries are missing, not every time.
 - A write that a read-only or locked database refuses once it is open reports `system_error` with exit code 1 instead of an internal error with exit code 70.
 - The native binaries treat ids beyond ±4·10¹⁸, which no database hands out, as the nearest number they can hold. The npm package treats them as before.
-- The native binaries exit with code 1 when they cannot write their output because it is closed. The npm command line exits 0 as before.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
 
 ### Fixed

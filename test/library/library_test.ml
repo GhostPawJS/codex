@@ -252,6 +252,10 @@ let%test_unit "nothing mistakes a caller's timeout for an answer [budget 10s: th
     [
       ("recall", fun () -> ignore (Codex.recall db "hot tea number"));
       ("call_tool", fun () -> ignore (Codex.call_tool db ~name:"search_codex" {|{"query":"hot tea"}|}));
+      ("undone write", fun () ->
+        for _ = 1 to 20 do
+          try Codex.transaction db (fun () -> ignore (Codex.confirm db 1); raise Exit) with Exit -> ()
+        done);
       ("bad batch", fun () ->
         ignore (Codex.call_tool db ~name:"import_beliefs" ({|{"dryRun":true,"items":[|} ^ batch "Cup" ^ "]}")));
     ]

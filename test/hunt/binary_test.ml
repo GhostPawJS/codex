@@ -85,6 +85,15 @@ let%system "a full reader that goes away does not matter" =
   let result = run_cmd sb [ "sh"; "-c"; Filename.concat (Sys.getcwd ()) cli ^ " tools --json 2>&1 | head -c 10" ] in
   check result.output (result.status = Unix.WEXITED 0 && String.length result.output = 10)
 
+let%system "closed streams harm neither the work nor the database" =
+ fun sb ->
+  let program = Filename.concat (Sys.getcwd ()) cli in
+  let run command = run_cmd sb [ "sh"; "-c"; Printf.sprintf command program ] in
+  let add = run "%s belief add 'karo: prefers tea' --source explicit --category fact --db codex.db <&- >&- 2>&-" in
+  check add.output (add.status = Unix.WEXITED 0 && add.output = "");
+  let search = run "%s search tea --db codex.db" in
+  check search.output (search.status = Unix.WEXITED 0 && contains search.output "karo: prefers tea")
+
 let%system "days pass" =
  fun sb ->
   let at day = run_cmd sb ~at_time:day in
