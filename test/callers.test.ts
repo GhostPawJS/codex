@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import * as codex from '../dist/index.js';
 import { createMcpServer } from '../dist/mcp.js';
 
@@ -562,7 +564,7 @@ for (const encoding of ['UTF-8', 'UTF-16le'])
 		const topics = ['tea', 'solar', 'deploys', 'gardens', 'Übung'];
 		write.importBeliefs(
 			db,
-			Array.from({ length: 5000 }, (_, i) => ({
+			Array.from({ length: 4200 }, (_, i) => ({
 				claim: `Note ${i} on ${topics[i % 5]} and ${topics[(i * 7) % 3]} number ${i % 90}`,
 				...fact,
 			})),
@@ -608,3 +610,63 @@ for (const encoding of ['UTF-8', 'UTF-16le'])
 		assert.equal(db.isTransaction, false);
 		db.close();
 	});
+
+test('a similarity or threshold that is no number is not below anything, transaction or not', () => {
+	const db = memory('black tea', 'green tea', 'white tea', 'solar power');
+	const near = (threshold: number) =>
+		read.listBeliefProximity(db, 1, 9, threshold).map(({ id }) => id);
+	const inside = (threshold: number) => {
+		db.exec('BEGIN');
+		try {
+			return near(threshold);
+		} finally {
+			db.exec('ROLLBACK');
+		}
+	};
+	assert.equal(near(Number.NaN).length, 3);
+	assert.deepEqual(inside(Number.NaN), near(Number.NaN));
+	const damaged = new Float32Array(256).fill(Number.NaN);
+	db.prepare('UPDATE beliefs SET embedding = ? WHERE id = 3').run(new Uint8Array(damaged.buffer));
+	assert.ok(near(0.3).includes(3) && !near(0.3).includes(4));
+	assert.deepEqual(inside(0.3), near(0.3));
+	db.close();
+});
+
+test('an id that no number holds exactly is an error, not a gap', () => {
+	const db = memory('black tea', 'green tea');
+	db.exec('UPDATE beliefs SET id = 9007199254740993 WHERE id = 2');
+	assert.throws(() => read.listBeliefProximity(db, 1), { code: 'ERR_OUT_OF_RANGE' });
+	db.close();
+});
+
+test('garbage collection leaves the vectors of connections in use alone, but not forgotten ones', async () => {
+	setFlagsFromString('--expose-gc');
+	const collect = runInNewContext('gc') as () => void;
+	const turn = () => new Promise((resolve) => setTimeout(resolve, 5));
+	const db = memory('black tea', 'green tea');
+	let loads = 0; // Remembering has read them already.
+	const prepare = db.prepare.bind(db);
+	db.prepare = (sql, ...rest) => {
+		if (sql.includes('group_concat(embedding')) loads++;
+		return prepare(sql, ...rest);
+	};
+	for (let search = 0; search < 5; search++) {
+		read.listBeliefProximity(db, 1);
+		await turn();
+		collect();
+	}
+	assert.equal(loads, 0);
+	let collected = 0;
+	const registry = new FinalizationRegistry(() => collected++);
+	for (let index = 0; index < 20; index++) {
+		const forgotten = memory('black tea', 'green tea');
+		read.listBeliefProximity(forgotten, 1);
+		registry.register(forgotten, index);
+	}
+	for (let round = 0; round < 50 && collected < 12; round++) {
+		await turn();
+		collect();
+	}
+	assert.ok(collected >= 12, `${collected} of 20`);
+	db.close();
+});

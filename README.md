@@ -495,7 +495,7 @@ CLI, SKILL.md and plugin manifests are generated from this registry
 
 ## Performance
 
-CPU time per call (median) with 10,000 beliefs in a file, on Node 24.14.0 and an
+CPU time per call (median of 60, warmed up) with 10,000 beliefs in a file, on Node 24.14.0 and an
 Apple M5 that was very busy with other work. All three ran in turns, each on its
 own copy of the database; in brackets is the time saved against release 0.8.0:
 
@@ -516,7 +516,9 @@ own copy of the database; in brackets is the time saved against release 0.8.0:
 Inspecting, correcting and remembering something new are this quick while nothing
 else writes to the database in between. The first such call on a connection or after
 a foreign write compares with every vector in the file: 23 ms in 0.8.0, 22 ms in
-npm, 8 ms natively. `write.forgetBelief` takes about 0.3 ms everywhere; it has more
+npm, 8 ms natively. The first dozens of calls in a Node.js process are slower until V8
+has compiled them, and the very first search takes 2 to 7 ms of CPU time more than in
+0.8.0. `write.forgetBelief` takes about 0.3 ms everywhere; it has more
 indexes to keep up to date than in 0.8.0.
 
 A whole command, from process start to exit, where an empty `node` alone takes

@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Reviewing duplicates copes with damaged stored vectors: a belief without one is compared by its words with all others, not only with later ones, and a belief whose vector contains NaN or infinity no longer appears with a similarity of `null`.
 - `write.correctBelief` and `write.mergeBeliefs` raise `CodexValidationError` for an unknown source or category instead of a SQLite constraint error.
 - Several processes that create the same database at once, or write to it steadily, wait up to several seconds for each other instead of failing early with "database is locked".
 - Writes and proximity searches notice when `deserialize()` replaces the content of an open connection.

@@ -13,7 +13,7 @@ let run db vector ~threshold =
         | Some other -> Vec.similarity vector other
         | None -> 0.
       in
-      if not (similarity < threshold) then matches := (Db.int row c_id, similarity) :: !matches);
+      if Neighbours.is_similar similarity ~threshold then matches := (Db.int row c_id, similarity) :: !matches);
   List.rev !matches
 
 (** Whether a first search shall use {!run}. Here, keeping what is read adds little to reading it. *)
@@ -42,12 +42,19 @@ let c_encoding = Db.col 4 "encoding"
 
 external ids_of : string -> int array = "parse" [@@mel.scope "JSON"]
 
+(* Reading a row with any other id raises an error, which JSON does not. *)
+external is_exact : int -> bool = "isSafeInteger" [@@mel.scope "Number"]
+
 type joined = { ids : int array; vectors : Vec.t option }
 
 let joined row =
   let count = Db.int row c_count in
   let ids = if count = 0 then [||] else ids_of (Db.text row c_ids) in
-  let is_plain = Db.int row c_regular = count && Db.text row c_encoding = "UTF-8" in
+  let is_plain =
+    Db.int row c_regular = count
+    && Db.text row c_encoding = "UTF-8"
+    && Array.for_all is_exact ids
+  in
   match if is_plain then Db.vec row c_vectors else None with
   | Some all when Vec.length all = count * Embedding.dimension -> { ids; vectors = Some all }
   | _ -> { ids; vectors = None }
