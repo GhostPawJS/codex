@@ -27,6 +27,7 @@
    (:standard
     -O3
     -Wall
+    -Wno-unused-function
     -DSQLITE_ENABLE_FTS5
     -DSQLITE_THREADSAFE=2
     -DSQLITE_DQS=0

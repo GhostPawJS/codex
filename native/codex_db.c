@@ -1,4 +1,9 @@
 /* SQLite bindings and vector kernels. Handles are passed to OCaml as odd immediates. */
+/* For SQLite, whose own definition comes too late after other headers. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include <math.h>
 #include <string.h>
 
