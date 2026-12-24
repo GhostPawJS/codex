@@ -16,7 +16,11 @@ let refusing run =
   | value -> value
   | exception Opening.Refused { message; _ } -> raise (Refused message)
 
+(* SQLite and the system would stop reading at the NUL and take another file. *)
+let refusing_nul path = if String.contains path '\000' then raise (Refused "a path must not contain NUL")
+
 let open_ path =
+  refusing_nul path;
   let db = refusing (fun () -> fst (Opening.create path)) in
   (* A connection that stays open reads the same pages again and again. *)
   Db.exec db "PRAGMA cache_size=-32000";
@@ -26,6 +30,7 @@ let close = Db.close
 let with_open path run = Opening.closing (open_ path) run
 
 let with_snapshot path run =
+  refusing_nul path;
   if path = Opening.memory then with_open path run else refusing (fun () -> Opening.read path run)
 
 let transaction = Db.transaction

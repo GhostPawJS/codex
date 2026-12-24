@@ -191,6 +191,17 @@ let%test_unit "a file is created, read without a trace, and written atomically" 
   Sys.rmdir (Filename.dirname path);
   Sys.rmdir folder
 
+let%test_unit "a path with a NUL is refused, and no other file is made or read for it" =
+  let refused = function Codex.Refused _ -> true | _ -> false in
+  let folder = Filename.temp_dir "codex-library" "" in
+  let path = Filename.concat folder "a" in
+  fails refused (fun () -> Codex.open_ (path ^ "\000b"));
+  check "nothing was made" (Sys.readdir folder = [||]);
+  Codex.with_open path ignore;
+  fails refused (fun () -> Codex.with_snapshot (path ^ "\000b") ignore);
+  Sys.remove path;
+  Sys.rmdir folder
+
 let%test_unit "whoever waits for a lock lets the holder work [budget 3s: a lock held for a while]" =
   let folder = Filename.temp_dir "codex-library" "" in
   let path = Filename.concat folder "beliefs.db" in
