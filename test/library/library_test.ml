@@ -80,6 +80,20 @@ let%test_unit "similar beliefs are paired until they are dismissed" =
       check "ordered" (dismissal.belief_a = a.id && dismissal.count = 1);
       check "hidden" (near () = [] && Codex.duplicates db ~now ~cross_entity:true () = []))
 
+let%test_unit "a time that Node.js could not read is not stored" =
+  with_db (fun db ->
+      let late = 1.7e18 in
+      let known = (fact db "Karo likes tea").id in
+      let item : Codex.item =
+        { claim = "Bo likes milk"; source = Observed; category = Fact; topic = None; provenance = None;
+          certainty = None; allow_duplicate = false }
+      in
+      let is_refused = function Codex.Storage _ | Codex.Error _ | Codex.Refused _ -> true | _ -> false in
+      fails is_refused (fun () ->
+          ignore (Codex.remember db ~now:late ~source:Explicit ~category:Fact "Bo likes milk"));
+      check "not imported" (not (Codex.import db ~now:late [ item ]).committed);
+      check "only what was known" (List.map (fun (b : Codex.belief) -> b.id) (Codex.list db ~now ()) = [ known ]))
+
 let%test_unit "an import is all or nothing" =
   with_db (fun db ->
       let item claim : Codex.item =

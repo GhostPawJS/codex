@@ -101,9 +101,16 @@ let all db sql params read =
   List.rev (collect 0 [])
 
 let iter db sql params visit = Array.iter visit (with_statement db sql params rows)
-let run db sql params = ignore (with_statement db sql params execute)
-let insert db sql params = to_number (last_rowid (with_statement db sql params execute))
-let change db sql params = to_number (changes (with_statement db sql params execute))
+let number_of : param -> float = [%mel.raw "value => typeof value === 'number' ? value : 0"]
+let demand_exact params = List.iter (fun value -> Exact.demand (number_of value)) params
+
+let write db sql params =
+  demand_exact params;
+  with_statement db sql params execute
+
+let run db sql params = ignore (write db sql params)
+let insert db sql params = to_number (last_rowid (write db sql params))
+let change db sql params = to_number (changes (write db sql params))
 
 (* {1 Transactions} *)
 

@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 - A write that a read-only or locked database refuses once it is open reports `system_error` with exit code 1 instead of an internal error with exit code 70.
 - The native binaries treat ids beyond ±4·10¹⁸, which no database hands out, as the nearest number they can hold. The npm package treats them as before.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
+- A `now` beyond 2^53, such as a time in nanoseconds, is refused before anything is written. 0.8.0 stored it for dismissals and query aliases and could not read them afterwards.
 
 ### Fixed
 

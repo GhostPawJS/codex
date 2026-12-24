@@ -734,3 +734,22 @@ test('merging into a belief ignores the category, and takes any iterable of any 
 	const input = { beliefIds: [merged.id], successorId: 3, category: wrong('no category') };
 	assert.equal(write.mergeBeliefs(db, input).category, 'fact');
 });
+
+test('a time that could not be read back changes nothing', () => {
+	const db = memory('Karo: likes tea', 'Karo: likes green tea');
+	const stored = () =>
+		['beliefs', 'dismissals', 'query_aliases'].map((name) =>
+			db.prepare(`SELECT * FROM ${name}`).all(),
+		);
+	const before = stored();
+	const now = 1.7e18; // in nanoseconds
+	for (const late of [
+		() => write.remember(db, { claim: 'Bo: likes milk', ...fact }, { now }),
+		() => write.dismissProximityPair(db, 1, 2, { now }),
+		() => write.addQueryAlias(db, 'chai', 'tea', { now }),
+		() => write.confirmBelief(db, 1, { now }),
+	]) {
+		assert.throws(late, /too large to be represented as a JavaScript number: 17/);
+		assert.deepEqual(stored(), before);
+	}
+});

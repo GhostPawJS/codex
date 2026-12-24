@@ -65,7 +65,10 @@ let%test_unit "an import stops at a full database and leaves nothing behind" =
 let%test_unit "an integer that Node.js could not read is an error, a real number is not" =
   Sample.with_db (fun db ->
       Db.exec db "CREATE TABLE sizes(whole INTEGER, real REAL)";
-      Db.run db "INSERT INTO sizes VALUES (?, ?)" [ Db.of_real 1e16; Db.of_real 1e16 ];
+      Hunt.Unit.check "not written"
+        (refused (fun () -> Db.run db "INSERT INTO sizes(whole) VALUES (?)" [ Db.of_real 1e16 ])
+        = "Value is too large to be represented as a JavaScript number: 10000000000000000");
+      Db.exec db "INSERT INTO sizes VALUES (1e16, 1e16)";
       let read name = Db.one db ("SELECT " ^ name ^ " FROM sizes") [] (fun row -> Db.real row (Db.col 0 name)) in
       let message = refused (fun () -> read "whole") in
       Hunt.Unit.check message

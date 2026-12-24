@@ -99,8 +99,7 @@ let of_text_opt = function Some value -> Text value | None -> Null
 let of_vec (value : Vec.t) = Blob value
 let col index _name : col = index
 
-(** As in Node.js, an integer that a float does not hold exactly is an error. What is written is read
-    back at once, so this keeps numbers out of a file that the npm package could not read. *)
+(** As in Node.js, an integer that a float does not hold exactly is an error. *)
 let real row col =
   let number = real row col in
   if Float.abs number > 9007199254740991. && column_type row col = 1 then
@@ -180,6 +179,7 @@ let iter db sql params visit =
       done)
 
 let run db sql params =
+  List.iter (function Real value -> Exact.demand value | _ -> ()) params;
   if db.depth > 0 && sqlite_idle db.handle then Nesting.refuse_rest ();
   with_statement db sql params (fun row -> ignore (step row))
 
