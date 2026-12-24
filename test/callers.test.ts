@@ -729,6 +729,8 @@ test('merging into a belief ignores the category, and takes any iterable of any 
 	}
 	const merged = write.mergeBeliefs(db, wrong(new Input()));
 	assert.equal(merged.claim, 'all teas');
+	const lookalike = wrong({ length: 2, 0: 3, 1: merged.id });
+	assert.throws(() => write.mergeBeliefs(db, { beliefIds: lookalike }), TypeError);
 	const input = { beliefIds: [merged.id], successorId: 3, category: wrong('no category') };
 	assert.equal(write.mergeBeliefs(db, input).category, 'fact');
 });
