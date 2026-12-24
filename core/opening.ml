@@ -22,8 +22,7 @@ let closing db run =
       if Db.is_open db then Db.close db;
       value
   | exception error ->
-      (try Db.close db with _ -> ());
-      Fault.rethrow error
+      Fault.rethrow (Nesting.insist 100 (fun () -> if Db.is_open db then Db.close db) error)
 
 (* {1 Reading} *)
 
@@ -172,8 +171,7 @@ let create ?(force = false) path =
   with
   | upgrade -> (db, upgrade)
   | exception error ->
-      Db.close db;
-      Fault.rethrow error
+      Fault.rethrow (Nesting.insist 100 (fun () -> if Db.is_open db then Db.close db) error)
 
 (** Like {!create}, and tells the user about an upgrade. *)
 let open_write ?force path =
