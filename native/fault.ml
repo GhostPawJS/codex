@@ -46,10 +46,13 @@ let message = function
 let is_nested error = Text.contains (message error) "within a transaction"
 
 (** Whether the engine or OCaml raised the error. Anything else comes from a signal handler of the
-    program around the library, a timeout for instance, and is not the engine's to answer. *)
-let is_own error =
-  let name = Printexc.exn_slot_name error in
-  (not (String.contains name '.')) || String.starts_with ~prefix:"Codex_engine" name
+    program around the library, a timeout for instance, and is not the engine's to answer. The
+    name alone would not tell: exceptions defined in a function have none of a module. *)
+let is_own = function
+  | Failure _ | Not_found | Invalid_argument _ | Sys_error _ | End_of_file | Division_by_zero | Match_failure _
+  | Assert_failure _ | Stack_overflow | Out_of_memory | Sys_blocked_io | Undefined_recursive_module _ ->
+      true
+  | error -> String.starts_with ~prefix:"Codex_engine" (Printexc.exn_slot_name error)
 
 (** The error as shown for unexpected failures: class name and message. *)
 let describe error =

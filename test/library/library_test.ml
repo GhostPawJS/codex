@@ -242,6 +242,8 @@ let%test_unit "a signal handler may raise at any time [budget 5s: hundreds of ti
   Codex.close db
 
 let%test_unit "nothing mistakes a caller's timeout for an answer [budget 10s: thousands of timeouts]" =
+  (* Defined in a function, it has no module in its name. *)
+  let exception Timeout in
   let db = Codex.open_ ":memory:" in
   for n = 1 to 100 do ignore (fact db (Printf.sprintf "Tea number %d is hot" n)) done;
   let batch prefix =
