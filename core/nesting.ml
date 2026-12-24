@@ -1,5 +1,11 @@
 (** Transactions for both kinds of [Db]. Nested ones are savepoints. *)
 
+(** A full disk, for one, makes SQLite end the whole transaction at once. Whoever goes on after that
+    error would store the rest alone: outside of a transaction, a statement or savepoint is one by
+    itself. *)
+let refuse_rest () =
+  Fault.other "The transaction was rolled back after an error; nothing more can be written in it."
+
 (** Tries again when a signal handler interrupts it. What to raise in the end: the [error] that made
     it necessary, or else what the handler raised, as nobody may answer that in the caller's place. *)
 let rec insist tries run error =
@@ -21,10 +27,7 @@ let attempt ~exec ~is_idle ~is_patient ~depth ~set_depth body =
       exec ("RELEASE SAVEPOINT " ^ savepoint))
     else if not (is_idle ()) then exec "ROLLBACK"
   in
-  (* A full disk, for one, makes SQLite end the whole transaction at once. Whoever goes on after that
-     error would store the rest alone: a savepoint outside of a transaction is one by itself. *)
-  if depth > 0 && is_idle () then
-    Fault.other "The transaction was rolled back after an error; nothing more can be written in it.";
+  if depth > 0 && is_idle () then refuse_rest ();
   match
     if depth > 0 then exec ("SAVEPOINT " ^ savepoint)
     else if is_patient then Patience.run exec "BEGIN IMMEDIATE"

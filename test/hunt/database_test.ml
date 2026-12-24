@@ -68,15 +68,16 @@ let%test_unit "after SQLite has ended a transaction, nothing more is stored" =
       Db.exec db
         "CREATE TABLE items(x); CREATE TRIGGER full BEFORE INSERT ON items WHEN NEW.x = 2 BEGIN SELECT \
          RAISE(ROLLBACK, 'disk is full'); END";
-      let store x =
-        ignore
-          (refused (fun () ->
-               Db.transaction db (fun () ->
-                   Db.exec db (Printf.sprintf "INSERT INTO items VALUES (%d)" x))))
+      let insert x = Db.run db (Printf.sprintf "INSERT INTO items VALUES (%d)" x) [] in
+      let nested x = Db.transaction db (fun () -> insert x) in
+      let check name store =
+        let store x = ignore (refused (fun () -> store x)) in
+        let message = refused (fun () -> Db.transaction db (fun () -> List.iter store [ 1; 2; 3 ])) in
+        Hunt.Unit.check (name ^ " refused") (message <> "");
+        Hunt.Unit.check name (Sample.count db "(SELECT COUNT(*) FROM items)" = 0)
       in
-      let message = refused (fun () -> Db.transaction db (fun () -> List.iter store [ 1; 2; 3 ])) in
-      Hunt.Unit.check "refused" (message <> "");
-      Hunt.Unit.check "nothing" (Sample.count db "(SELECT COUNT(*) FROM items)" = 0))
+      check "nested" nested;
+      check "alone" insert)
 
 let%test_unit "a damaged search index is an error, not an empty result" =
   Sample.with_db (fun db ->
