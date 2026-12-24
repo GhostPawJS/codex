@@ -23,6 +23,7 @@ external real : row -> (col[@untagged]) -> (float[@unboxed]) = "codex_no_bytecod
 external text : row -> col -> string = "codex_col_text"
 external blob : row -> col -> string = "codex_col_blob"
 external is_null : row -> col -> bool = "codex_col_null" [@@noalloc]
+external column_type : row -> col -> int = "codex_col_type" [@@noalloc]
 
 type cached = { mutable statement : statement; mutable busy : bool }
 
@@ -97,6 +98,15 @@ let of_text value = Text value
 let of_text_opt = function Some value -> Text value | None -> Null
 let of_vec (value : Vec.t) = Blob value
 let col index _name : col = index
+
+(** As in Node.js, an integer that a float does not hold exactly is an error. What is written is read
+    back at once, so this keeps numbers out of a file that the npm package could not read. *)
+let real row col =
+  let number = real row col in
+  if Float.abs number > 9007199254740991. && column_type row col = 1 then
+    Fault.other ("Value is too large to be represented as a JavaScript number: " ^ text row col);
+  number
+
 let int_opt row col = if is_null row col then None else Some (int row col)
 let real_opt row col = if is_null row col then None else Some (real row col)
 let text_opt row col = if is_null row col then None else Some (text row col)

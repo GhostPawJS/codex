@@ -62,6 +62,16 @@ let%test_unit "an import stops at a full database and leaves nothing behind" =
       Hunt.Unit.check message (Text.contains message "full");
       Hunt.Unit.check "one belief" (Sample.count db "(SELECT COUNT(*) FROM beliefs)" = 1))
 
+let%test_unit "an integer that Node.js could not read is an error, a real number is not" =
+  Sample.with_db (fun db ->
+      Db.exec db "CREATE TABLE sizes(whole INTEGER, real REAL)";
+      Db.run db "INSERT INTO sizes VALUES (?, ?)" [ Db.of_real 1e16; Db.of_real 1e16 ];
+      let read name = Db.one db ("SELECT " ^ name ^ " FROM sizes") [] (fun row -> Db.real row (Db.col 0 name)) in
+      let message = refused (fun () -> read "whole") in
+      Hunt.Unit.check message
+        (message = "Value is too large to be represented as a JavaScript number: 10000000000000000");
+      Hunt.Unit.check "real" (read "real" = Some 1e16))
+
 let%test_unit "after SQLite has ended a transaction, nothing more is stored" =
   Sample.with_db (fun db ->
       (* A full disk, for one, ends all of it at once. The trigger does the same. *)
