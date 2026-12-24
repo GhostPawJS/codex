@@ -21,6 +21,10 @@ let attempt ~exec ~is_idle ~is_patient ~depth ~set_depth body =
       exec ("RELEASE SAVEPOINT " ^ savepoint))
     else if not (is_idle ()) then exec "ROLLBACK"
   in
+  (* A full disk, for one, makes SQLite end the whole transaction at once. Whoever goes on after that
+     error would store the rest alone: a savepoint outside of a transaction is one by itself. *)
+  if depth > 0 && is_idle () then
+    Fault.other "The transaction was rolled back after an error; nothing more can be written in it.";
   match
     if depth > 0 then exec ("SAVEPOINT " ^ savepoint)
     else if is_patient then Patience.run exec "BEGIN IMMEDIATE"
