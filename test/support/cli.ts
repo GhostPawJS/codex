@@ -3,7 +3,9 @@
  * `CODEX_CLI` selects the program, so one suite covers the npm build and the native binary.
  */
 import { spawn } from 'node:child_process';
-import { resolve as absolute } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve as absolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -13,6 +15,11 @@ export const isNative = !program.endsWith('.js');
 /** Reason to skip tests that pin the clock: nothing can be loaded into a static executable. */
 export const clockIsFixed =
 	process.env.CODEX_CLI_STATIC !== undefined && 'a static executable has only the real clock';
+
+/** Nothing a test forgets to say may lead to the database of whoever runs it. */
+export const home = mkdtempSync(join(tmpdir(), 'codex-home-'));
+const sandbox = { HOME: home, USERPROFILE: home, GHOSTPAW_CODEX_DB: undefined };
+process.on('exit', () => rmSync(home, { recursive: true, force: true }));
 
 export interface CliOptions {
 	input?: string | Uint8Array;
@@ -43,7 +50,7 @@ export function runCli(args: readonly string[], options: CliOptions = {}): Promi
 	return new Promise((resolve, reject) => {
 		const child = spawn(command as string, [...prefix, ...args], {
 			cwd,
-			env: { ...process.env, ...(now === undefined ? {} : frozen(now)), ...env },
+			env: { ...process.env, ...sandbox, ...(now === undefined ? {} : frozen(now)), ...env },
 			stdio: ['pipe', stdout, 'pipe'],
 		});
 		const result: CliResult = { code: null, out: '', err: '' };
