@@ -495,41 +495,41 @@ CLI, SKILL.md and plugin manifests are generated from this registry
 
 ## Performance
 
-CPU time per call (median of 60, warmed up) with 10,000 beliefs in a file, on Node 24.14.0 and an
-Apple M5 that was very busy with other work. All three ran in turns, each on its
+CPU time per call (median of 15, warmed up) with 10,000 beliefs in a file, on Node 24.14.0 and an
+Apple M5 with some other work going on. All three ran in turns, each on its
 own copy of the database; in brackets is the time saved against release 0.8.0:
 
 | Operation | 0.8.0 | npm package | Native library |
 |---|---:|---:|---:|
-| `read.recall` | 95 ms | 7.8 ms (92%) | 4.8 ms (95%) |
-| MCP `tools/call` search | 100 ms | 8.5 ms (92%) | 5.8 ms (94%) |
-| Search that matches nothing, typos included | 267 ms | 25 ms (91%) | 20 ms (93%) |
-| `inspect_codex_item` | 5.3 ms | 1.7 ms (69%) | 0.79 ms (85%) |
-| `write.remember` (includes proximity scan) | 11 ms | 1.4 ms (87%) | 0.93 ms (91%) |
-| `write.remember` of something already known | 2.8 ms | 0.13 ms (96%) | 0.06 ms (98%) |
-| `write.correctBelief` | 23 ms | 3.7 ms (84%) | 0.95 ms (96%) |
-| Import of 500 beliefs | 2.9 s | 78 ms (97%) | 67 ms (98%) |
-| `review_codex` status | 21 ms | 9.5 ms (55%) | 2.6 ms (88%) |
-| `read.listFlags` | 71 ms | 32 ms (56%) | 12 ms (83%) |
-| Duplicates among 1,000 beliefs | 3.0 s | 64 ms (98%) | 8.8 ms (99.7%) |
+| `read.recall` | 61 ms | 4.5 ms (93%) | 2.6 ms (96%) |
+| MCP `tools/call` search | 66 ms | 4.4 ms (93%) | 3.1 ms (95%) |
+| Search that matches nothing, typos included | 151 ms | 15 ms (90%) | 12 ms (92%) |
+| `inspect_codex_item` | 3.0 ms | 0.73 ms (76%) | 0.37 ms (88%) |
+| `write.remember` (includes proximity scan) | 6.8 ms | 1.1 ms (83%) | 0.51 ms (92%) |
+| `write.remember` of something already known | 1.8 ms | 0.059 ms (97%) | 0.028 ms (98%) |
+| `write.correctBelief` | 15 ms | 3.1 ms (80%) | 0.59 ms (96%) |
+| Import of 500 beliefs | 1.8 s | 30 ms (98%) | 25 ms (99%) |
+| `review_codex` status | 13 ms | 5.4 ms (57%) | 1.4 ms (89%) |
+| `read.listFlags` | 38 ms | 19 ms (48%) | 7.3 ms (80%) |
+| Duplicates among 1,000 beliefs | 1.6 s | 43 ms (97%) | 4.4 ms (99.7%) |
 
 Inspecting, correcting and remembering something new are this quick while nothing
 else writes to the database in between. The first such call on a connection or after
-a foreign write compares with every vector in the file: 23 ms in 0.8.0, 22 ms in
-npm, 8 ms natively. The first dozens of calls in a Node.js process are slower until V8
+a foreign write compares with every vector in the file: 14 ms in 0.8.0, 13 ms in
+npm, 6 ms natively. The first dozens of calls in a Node.js process are slower until V8
 has compiled them, and the very first search takes 2 to 7 ms of CPU time more than in
-0.8.0. `write.forgetBelief` takes about 0.3 ms everywhere; it has more
+0.8.0. `write.forgetBelief` takes about 0.1 ms everywhere; it has more
 indexes to keep up to date than in 0.8.0.
 
 A whole command, from process start to exit, where an empty `node` alone takes
-about 45 ms:
+30 to 60 ms:
 
 | Command | 0.8.0 | npm package | Native binary |
 |---|---:|---:|---:|
-| `--version` | 45 ms | 46 ms | 3 ms (93%) |
-| `search` | 138 ms | 63 ms (54%) | 7 ms (95%) |
-| `belief add` | 123 ms | 104 ms (16%) | 15 ms (88%) |
-| `review flags` | 128 ms | 88 ms (31%) | 14 ms (89%) |
+| `--version` | 60 ms | 58 ms (3%) | 4.3 ms (93%) |
+| `search` | 145 ms | 68 ms (53%) | 7.6 ms (95%) |
+| `belief add` | 80 ms | 75 ms (7%) | 7.6 ms (91%) |
+| `review flags` | 131 ms | 92 ms (30%) | 14 ms (89%) |
 
 `node test/parity/speed.mjs <dist> <other dist>` compares two builds this way;
 `npm run bench` times one.
